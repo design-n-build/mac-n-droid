@@ -79,15 +79,21 @@ public static class MediaHandoff
         return new UriBuilder(u) { Query = query }.Uri.AbsoluteUri;
     }
 
-    /// <summary>Two addresses are the same page if they only differ in the start time or the part after "#".</summary>
+    /// <summary>Two addresses are the same page if they only differ in the start time, a share tag (YouTube's
+    /// <c>si</c>), "www." or "m.", or the part after "#". A youtu.be link is the same as its watch page.</summary>
     public static bool SamePage(string a, string b)
     {
         static string? Key(string s)
         {
             if (!Uri.TryCreate(s, UriKind.Absolute, out var u)) return null;
-            var q = string.Join("&", u.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Where(kv => !kv.StartsWith("t=")));
-            var host = u.Host.ToLowerInvariant() == "m.youtube.com" ? "www.youtube.com" : u.Host.ToLowerInvariant();
-            return $"{u.Scheme}://{host}{u.AbsolutePath}?{q}";
+            var host = u.Host.ToLowerInvariant();
+            foreach (var p in new[] { "www.", "m." }) if (host.StartsWith(p)) host = host[p.Length..];
+            var path = u.AbsolutePath;
+            var q = u.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).ToList();
+            if (host == "youtu.be") { q.Insert(0, "v=" + path.Trim('/')); host = "youtube.com"; path = "/watch"; }
+            string[] ignored = ["t", "si", "feature", "pp", "start"];
+            var kept = q.Where(kv => !ignored.Contains(kv.Split('=')[0])).Order(StringComparer.Ordinal);
+            return $"{host}{path}?{string.Join("&", kept)}";
         }
         return Key(a) is { } ka && ka == Key(b);
     }

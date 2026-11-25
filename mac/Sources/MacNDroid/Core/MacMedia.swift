@@ -91,12 +91,14 @@ final class MacMediaMonitor {
     /// A page just opened here to carry on what was playing on the phone: if the browser leaves it paused
     /// (autoplay rules), start it once it shows up.
     private var expected: (url: URL, until: Date)?
+    private var lastPlayPress = Date.distantPast
     func expectPlay(_ url: URL) { expected = (url, Date().addingTimeInterval(25)) }
 
     func setBrowser(_ key: String, _ b: BrowserBridge.Track?) {
+        // A page handed over from the phone: press play until it plays (the first reports can come while it loads).
         if let b, let e = expected, let s = b.url, let page = URL(string: s), MediaHandoff.samePage(page, e.url) {
-            expected = nil
-            if !b.playing, Date() < e.until { browserCommand?("play", key) }
+            if b.playing || Date() > e.until { expected = nil }
+            else if Date().timeIntervalSince(lastPlayPress) > 1.5 { lastPlayPress = Date(); browserCommand?("play", key) }
         }
         if let b {
             let old = browser[key]

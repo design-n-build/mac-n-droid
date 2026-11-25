@@ -185,7 +185,16 @@ class MediaSync(private val ctx: Context) {
         val st = p.controller.playbackState
         val pos = if (st == null) 0L else if (!isPlaying(st)) st.position
             else st.position + ((SystemClock.elapsedRealtime() - st.lastPositionUpdateTime) * st.playbackSpeed).toLong()
-        if (isPlaying(st)) p.controller.transportControls.pause()
+        if (isPlaying(st)) {
+            p.controller.transportControls.pause()
+            // The share sheet blanks the app's video while it covers it, and a paused video draws no new frame, so
+            // the picture stayed black. Once the app is back in front, a seek to the same spot redraws it.
+            val c = p.controller
+            for (delay in listOf(700L, 1_500L)) handler.postDelayed({
+                val now = c.playbackState ?: return@postDelayed
+                if (!isPlaying(now) && isAlive(now)) c.transportControls.seekTo(now.position)
+            }, delay)
+        }
         if (!(host.endsWith("youtube.com") || host == "youtu.be") || pos < 5_000) return url
         return runCatching {
             val u = android.net.Uri.parse(url)

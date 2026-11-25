@@ -142,13 +142,20 @@ def with_time(url: str, seconds: float) -> str:
 
 
 def same_page(a: str, b: str) -> bool:
-    """Two addresses are the same page if they only differ in the start time or the part after "#"."""
+    """Two addresses are the same page if they only differ in the start time, a share tag (YouTube's si), "www." or
+    "m.", or the part after "#". A youtu.be link is the same as its watch page."""
     from urllib.parse import parse_qsl, urlsplit
 
     def key(s):
         u = urlsplit(s)
-        host = (u.hostname or "").lower().replace("m.youtube.com", "www.youtube.com")
-        return (u.scheme, host, u.path, tuple(x for x in parse_qsl(u.query, keep_blank_values=True) if x[0] != "t"))
+        host = (u.hostname or "").lower()
+        for p in ("www.", "m."):
+            if host.startswith(p):
+                host = host[len(p):]
+        path, q = u.path, parse_qsl(u.query, keep_blank_values=True)
+        if host == "youtu.be":
+            host, path, q = "youtube.com", "/watch", [("v", u.path.strip("/"))] + q
+        return (host, path, tuple(sorted(x for x in q if x[0] not in ("t", "si", "feature", "pp", "start"))))
     return bool(a) and bool(b) and key(a) == key(b)
 
 

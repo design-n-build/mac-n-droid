@@ -118,15 +118,20 @@ enum MediaHandoff {
         return c.url ?? url
     }
 
-    /// Two addresses are the same page if they only differ in the start time or the part after "#".
+    /// Two addresses are the same page if they only differ in the start time, a share tag (YouTube's `si`), "www."
+    /// or "m.", or the part after "#". A youtu.be link is the same as its watch page.
     static func samePage(_ a: URL, _ b: URL) -> Bool {
         func key(_ u: URL) -> String? {
-            guard var c = URLComponents(url: u, resolvingAgainstBaseURL: false) else { return nil }
-            c.fragment = nil
-            c.queryItems = c.queryItems?.filter { $0.name != "t" }
-            if c.queryItems?.isEmpty == true { c.queryItems = nil }
-            c.host = c.host?.lowercased().replacingOccurrences(of: "m.youtube.com", with: "www.youtube.com")
-            return c.string
+            guard var c = URLComponents(url: u, resolvingAgainstBaseURL: false), var host = c.host?.lowercased() else { return nil }
+            for p in ["www.", "m."] where host.hasPrefix(p) { host.removeFirst(p.count) }
+            if host == "youtu.be" {
+                let id = c.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+                host = "youtube.com"; c.path = "/watch"
+                c.queryItems = [URLQueryItem(name: "v", value: id)] + (c.queryItems ?? [])
+            }
+            let ignored: Set<String> = ["t", "si", "feature", "pp", "start"]
+            let items = (c.queryItems ?? []).filter { !ignored.contains($0.name) }.sorted { $0.name < $1.name }
+            return "\(host)\(c.path)?" + items.map { "\($0.name)=\($0.value ?? "")" }.joined(separator: "&")
         }
         return key(a) != nil && key(a) == key(b)
     }
