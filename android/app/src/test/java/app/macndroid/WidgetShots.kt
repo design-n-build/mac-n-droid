@@ -23,8 +23,8 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
 class WidgetShots {
-    /** Launcher sizes (dp) for 1×1, 2×1, 4×1, 2×2, 4×2 and 4×3 on a phone. */
-    private val sizes = listOf(70f to 70f, 150f to 70f, 330f to 70f, 150f to 150f, 330f to 150f, 330f to 240f)
+    /** Launcher sizes (dp) on a Pixel: 1×1, 2×1, 3×1, 4×1, 2×2, 3×2, 4×2 and 4×3. */
+    private val sizes = listOf(75f to 100f, 160f to 100f, 240f to 100f, 330f to 100f, 160f to 210f, 240f to 210f, 330f to 210f, 330f to 320f)
 
     @Test fun light() = shoot("light")
 

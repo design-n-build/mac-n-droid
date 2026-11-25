@@ -228,3 +228,11 @@ with `notif_action` (`key` = the live key, `i`).
   sender keeps the file; both show the transfer as paused. When they reconnect, the sender sends `file_start`
   again with the same `id` and `"ready": true`, and the receiver answers with the offset it already has.
   Forgetting the phone, or a different phone pairing, discards both.
+
+**Pause, resume and stop a transfer (`file_ctl`).** Between two devices that both announce `file_ctl` (with
+`files2`), either end can send, for a transfer in progress:
+- `{"t":"file_pause","id":"…"}`: the sender stops after the current piece and keeps the file; the receiver keeps
+  what it has. Both show the transfer as paused (by someone, so it waits for Resume, not for a reconnect).
+- `{"t":"file_resume","id":"…"}`: the sender sends `file_start` again with the same `id` and `"ready": true`, and
+  the receiver answers with the offset it already has (as after a dropped connection).
+- `{"t":"file_cancel","id":"…"}`: both give up on it; the receiver deletes the part it has.

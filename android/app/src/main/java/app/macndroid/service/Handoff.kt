@@ -44,6 +44,7 @@ object Handoff {
         val canOpen = Controls.running
         if (screenOn && !locked && canOpen && runCatching { ctx.startActivity(view) }.isSuccess) {
             Log.i(TAG, "opened link from Mac")
+            SyncService.instance?.media?.expectPlay(url)
             app.macndroid.core.Haptics.play(app.macndroid.core.Haptics.Kind.Tick)
             return
         }
@@ -93,6 +94,7 @@ object Handoff {
                 if (runCatching { app.startActivity(intent) }.isSuccess) {
                     app.getSystemService(NotificationManager::class.java).cancel(NOTIF)
                     Log.i(TAG, "opened link from Mac after unlock")
+                    intent.data?.toString()?.let { SyncService.instance?.media?.expectPlay(it) }
                 }
             }
         }

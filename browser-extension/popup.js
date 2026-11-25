@@ -34,7 +34,7 @@ $("send").addEventListener("click", async () => {
   }
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   $("send").disabled = true;
-  chrome.runtime.sendMessage({ t: "send_url", url: tab && tab.url }, (r) => {
+  chrome.runtime.sendMessage({ t: "send_url", url: tab && tab.url, tab: tab && tab.id }, (r) => {
     if (r && r.ok) {
       $("send").textContent = "Opened on your phone ✓";
       setTimeout(() => window.close(), 700);

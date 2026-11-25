@@ -147,8 +147,9 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:label="@string/open_on_computer"
+            android:noHistory="true"
             android:taskAffinity=""
-            android:theme="@style/Theme.MacNDroid.Invisible" />
+            android:theme="@style/Theme.MacNDroid.NoDisplay" />
         <activity-alias
             android:name=".ui.OpenOnComputer"
             android:exported="true"

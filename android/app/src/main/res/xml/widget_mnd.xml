@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One Mac n Droid widget that changes with its size (ui/Widgets.kt): 1×1 one button, 2×1 two, 4×1 four,
-     2×2 status and two, 4×2 the computer's music and four, 4×3+ everything with labels. -->
+<!-- One Mac n Droid widget that changes shape with its size, like Google's (ui/Widgets.kt): 1×1 the logo,
+     2×1 a pill, one row wider: a row of buttons, 2×2 a four-leaf shape, 3×2+ the computer's music and the buttons. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_desc"
-    android:initialLayout="@layout/widget_four"
-    android:previewLayout="@layout/widget_four"
+    android:initialLayout="@layout/widget_player"
+    android:previewLayout="@layout/widget_player"
     android:minWidth="40dp" android:minHeight="40dp"
     android:minResizeWidth="40dp" android:minResizeHeight="40dp"
     android:maxResizeWidth="600dp" android:maxResizeHeight="400dp"

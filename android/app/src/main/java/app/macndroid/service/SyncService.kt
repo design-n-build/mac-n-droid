@@ -180,6 +180,8 @@ class SyncService : Service() {
             "ring_stop" -> main.post { ringer.stop(notifyMac = false) }
             "file_start", "file_chunk", "file_end" -> files.handleIncoming(msg)
             "file_ready", "file_refuse" -> files.onReply(msg)
+            "file_pause", "file_resume", "file_cancel" ->
+                main.post { files.control(msg.optString("t"), msg.optString("id"), fromComputer = true) }
             "mirror_start" -> main.post { ScreenMirror.request(this) }
             "mirror_stop" -> main.post { ScreenMirror.stop(notifyMac = false) }
             "mirror_key" -> ScreenMirror.requestKeyFrame()

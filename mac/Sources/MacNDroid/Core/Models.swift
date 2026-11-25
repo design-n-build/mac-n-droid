@@ -22,7 +22,9 @@ enum Caps {
     static let files2 = "files2"
     /// Understands `play_on_phone` / `play_on_computer` from the phone's own buttons.
     static let playOn = "play_on"
-    static let mine = [files2, playOn]
+    /// Pause, resume and stop a transfer from either end: `file_pause`, `file_resume`, `file_cancel` (each `id`).
+    static let fileCtl = "file_ctl"
+    static let mine = [files2, playOn, fileCtl]
 }
 
 struct NotifAction: Hashable, Identifiable {
@@ -104,8 +106,9 @@ struct KnownApp: Codable, Identifiable, Equatable {
 
 struct Transfer: Identifiable, Equatable {
     enum Direction { case toPhone, fromPhone }
-    /// `paused`: the connection dropped; it continues where it stopped when the phone reconnects.
-    enum State: Equatable { case active, paused, done, failed }
+    /// `paused`: the connection dropped (it continues where it stopped when the phone reconnects), or someone
+    /// paused it (`byUser`; it continues when someone resumes it). `stopped`: someone stopped it.
+    enum State: Equatable { case active, paused, done, failed, stopped }
     let id: String
     var name: String
     var size: Int64
@@ -117,6 +120,8 @@ struct Transfer: Identifiable, Equatable {
     var date = Date()
     /// Why it failed, when there's something useful to say ("Not enough space on Pixel 8").
     var note: String?
+    /// Paused with the Pause button (here or on the phone), not by a dropped connection.
+    var byUser = false
 
     var progress: Double { size > 0 ? min(1, Double(bytes) / Double(size)) : (state == .done ? 1 : 0) }
 }

@@ -67,7 +67,9 @@ object Link {
     const val FILES2 = "files2"
     /** The computer does Play on phone / Play on computer when the phone asks. */
     const val PLAY_ON = "play_on"
-    private val CAPS = listOf(FILES2)
+    /** Pause, resume and stop a transfer from either end (`file_pause`, `file_resume`, `file_cancel`). */
+    const val FILE_CTL = "file_ctl"
+    private val CAPS = listOf(FILES2, FILE_CTL)
 
     /** What the connected computer announced in `welcome` (empty for computers before 0.14.5). */
     @Volatile var computerCaps: Set<String> = emptySet()

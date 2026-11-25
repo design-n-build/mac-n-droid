@@ -125,7 +125,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   } else if (m.t === "theme") {
     setThemeIcon(!!m.dark);
   } else if (m.t === "send_url") {
-    sendUrl(m.url).then(reply);
+    sendUrl(m.url, m.tab).then(reply);
     return true;
   }
 });
@@ -135,13 +135,30 @@ chrome.tabs.onRemoved.addListener((tab) => {
   artSent.delete(tab);
 });
 
-async function sendUrl(url) {
+// `tab`: the tab the page is in. When that tab is playing, the phone carries on from the same spot and it
+// stops here, so it doesn't play on both.
+async function sendUrl(url, tab) {
   if (!/^https?:\/\//.test(url || "")) return { ok: false, error: "Only web pages can be opened on your phone." };
   await connectNow();
   if (!open) return { ok: false, error: "Open the Mac n Droid app first." };
   if (!status.connected) return { ok: false, error: "Your phone isn't connected." };
+  const s = tab != null ? tabs.get(tab) : null;
+  if (s && s.playing) {
+    url = withTime(url, s.pos || 0);
+    chrome.tabs.sendMessage(tab, { t: "cmd", cmd: "pause" }).catch(() => {});
+  }
   send({ t: "send_url", url });
   return { ok: true };
+}
+
+// YouTube pages start at `t`.
+function withTime(url, seconds) {
+  try {
+    const u = new URL(url);
+    if (seconds < 5 || !(u.hostname.endsWith("youtube.com") || u.hostname === "youtu.be")) return url;
+    u.searchParams.set("t", `${Math.floor(seconds)}s`);
+    return u.toString();
+  } catch { return url; }
 }
 
 // Right-click → "Open Link on Your Phone" / "Open Page on Your Phone".
@@ -158,7 +175,7 @@ function updateMenus() {
 }
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  const r = await sendUrl(info.menuItemId === "link" ? info.linkUrl : (tab && tab.url));
+  const r = info.menuItemId === "link" ? await sendUrl(info.linkUrl) : await sendUrl(tab && tab.url, tab && tab.id);
   // A short "!" on the toolbar icon when it didn't work (app closed or phone not connected).
   chrome.action.setBadgeBackgroundColor({ color: r.ok ? "#0DA457" : "#B3261E" });
   chrome.action.setBadgeText({ text: r.ok ? "✓" : "!" });

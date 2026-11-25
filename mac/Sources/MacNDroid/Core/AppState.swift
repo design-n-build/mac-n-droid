@@ -44,6 +44,10 @@ final class AppState: ObservableObject {
     /// The phone's media volume, 0…100 (nil until the phone reports it; older phones don't).
     @Published private(set) var phoneVolume: Int?
     var nowPlaying: NowPlaying? { players.first }
+    /// The phone player whose music just moved to this Mac: while it stays paused, the notch doesn't keep
+    /// showing it.
+    var handedOffPlayer: String? { didSet { handedOffAt = Date() } }
+    var handedOffAt = Date.distantPast
     var mediaArt: NSImage? { nowPlaying.flatMap { playerArt[$0.id] } }
 
     @Published private(set) var clipHistory: [ClipItem] = []
@@ -118,7 +122,11 @@ final class AppState: ObservableObject {
         let label: String?
         /// A temporary zip of a folder: removed once it's through.
         let temp: Bool
+        /// Paused with the Pause button: waits for Resume, not for the phone to reconnect.
+        var byUser = false
     }
+    /// Pause / Stop pressed for a send in progress (checked between pieces, from any queue).
+    private let sendStops = LockedStops()
     private var pingTimer: Timer?
     private var pingTick = 0
     /// When the phone last sent anything (any thread).
@@ -306,6 +314,12 @@ final class AppState: ObservableObject {
             self?.lastHeard.set(Date())
             if let t = msg["t"] as? String, t == "mirror_cfg" || t == "mirror_frame" {
                 self?.mirrorQueue.async { self?.handleMirrorMessage(t, msg) }
+                return
+            }
+            if let t = msg["t"] as? String, t == "file_pause" || t == "file_resume" || t == "file_cancel",
+               let raw = msg["id"] as? String, let id = Self.safeID(raw) {
+                // Not on the file queue: it may be busy sending the very file this is about.
+                DispatchQueue.main.async { self?.transferControl(t, id: id, fromPhone: true) }
                 return
             }
             if let t = msg["t"] as? String, t == "file_ready" || t == "file_refuse" {
@@ -611,6 +625,11 @@ final class AppState: ObservableObject {
             if let id = msg["id"] as? String { removePlayer(id); LiveBarController.shared.update() }
         case "open_url":
             if let s = msg["url"] as? String, let url = URL(string: s), Handoff.isWebLink(url) {
+                macMedia.expectPlay(url)
+                if let np = players.first(where: { MediaHandoff.samePlayerSite(np: $0, url) }) {
+                    handedOffPlayer = np.id
+                    LiveBarController.shared.update()
+                }
                 NSWorkspace.shared.open(url)
                 if NotchStyle.isOn {
                     NotchController.shared.flash(symbol: "safari.fill", text: "Opened \(url.host ?? "link") from \(phone?.name ?? "phone")")
@@ -1080,9 +1099,18 @@ final class AppState: ObservableObject {
         // The page that's playing here: carry on from the same spot on the phone, and stop it here, so it
         // doesn't play on both.
         var link = url
-        if let t = macMedia.current, t.playing, let s = t.url, let playing = URL(string: s), MediaHandoff.samePage(playing, url) {
-            link = MediaHandoff.withTime(url, t.position)
-            macMedia.command("pause")
+        if let t = macMedia.current, t.playing {
+            if let s = t.url, let playing = URL(string: s) {
+                if MediaHandoff.samePage(playing, url) {
+                    link = MediaHandoff.withTime(url, t.position)
+                    macMedia.command("pause")
+                }
+            } else if t.isBrowser, Self.sameSite(url, site: t.app) {
+                // An older browser extension doesn't say which page is playing: a page from the same site
+                // (the YouTube tab you're sending) is almost always it.
+                link = MediaHandoff.withTime(url, t.position)
+                macMedia.command("pause")
+            }
         }
         conn.send(["t": "open_url", "url": link.absoluteString])
         if NotchStyle.isOn {
@@ -1133,10 +1161,13 @@ final class AppState: ObservableObject {
     /// Play on Mac: open what the phone is playing here, and pause it on the phone.
     func playOnMac(_ np: NowPlaying) {
         if np.playing { mediaCommand("pause", id: np.id) }
+        handedOffPlayer = np.id
+        LiveBarController.shared.update()
         // Android doesn't say which YouTube video is playing: find it (the top result for its title and channel)
         // and open that video at the same spot, instead of a search page.
-        MediaHandoff.resolveMacURL(for: np) { url in
+        MediaHandoff.resolveMacURL(for: np) { [weak self] url in
             guard let url else { return }
+            self?.macMedia.expectPlay(url)
             NSWorkspace.shared.open(url)
         }
     }
@@ -1270,8 +1301,8 @@ final class AppState: ObservableObject {
     private func resumeTransfers() {
         guard let conn = active else { return }
         fileQueue.async {
-            let list = self.pausedOut
-            self.pausedOut.removeAll()
+            let list = self.pausedOut.filter { !$0.value.byUser }
+            for id in list.keys { self.pausedOut[id] = nil }
             for (id, o) in list {
                 DispatchQueue.main.async { self.updateTransfer(id) { $0.state = .active } }
                 self.stream(o.url, id: id, size: o.size, over: conn, sendName: o.sendName, folder: o.folder,
@@ -1390,7 +1421,9 @@ final class AppState: ObservableObject {
             }
         }
         var lastReport = Date.distantPast
+        var stopped: LockedStops.Kind?
         while ok, let chunk = try? handle.read(upToCount: 256 * 1024), !chunk.isEmpty {
+            if let s = sendStops.take(id) { stopped = s; ok = false; break }
             conn.send(["t": "file_chunk", "id": id, "data": chunk.base64EncodedString()]) { ok = $0; sema.signal() }
             sema.wait()
             if !ok { dropped = true; break }
@@ -1403,9 +1436,11 @@ final class AppState: ObservableObject {
         }
         if ok { conn.send(["t": "file_end", "id": id]) { ok = $0; sema.signal() }; sema.wait(); if !ok { dropped = true } }
         let final = sent
-        let paused = !ok && dropped && answer != nil
+        _ = sendStops.take(id)
+        let paused = (!ok && dropped && answer != nil) || stopped == .pause
         if paused {
-            pausedOut[id] = Outgoing(url: url, size: size, sendName: sendName, folder: folder, label: label, temp: temp)
+            pausedOut[id] = Outgoing(url: url, size: size, sendName: sendName, folder: folder, label: label, temp: temp,
+                                     byUser: stopped == .pause)
         } else if temp {
             try? FileManager.default.removeItem(at: url)
         }
@@ -1413,9 +1448,12 @@ final class AppState: ObservableObject {
             let phoneName = self.phone?.name ?? "your phone"
             self.updateTransfer(id) {
                 $0.bytes = final
-                $0.state = ok ? .done : paused ? .paused : .failed
+                $0.state = ok ? .done : paused ? .paused : stopped == .cancel ? .stopped : .failed
+                $0.byUser = stopped == .pause
                 if let free = refusedFree { $0.note = "Not enough space on \(phoneName) (\(free.fileSize) free)" }
             }
+            // Paused or stopped on purpose: no sound or message.
+            guard stopped == nil else { return }
             // Finished when the phone is back; the batch's sound and message wait until then.
             guard !clip, !paused else { return }
             self.sentBatch.append((label ?? url.lastPathComponent, ok))
@@ -1432,6 +1470,72 @@ final class AppState: ObservableObject {
                     : (batch.count == 1 ? "Sent \(batch[0].name) to \(phone)" : "Sent \(batch.count) files to \(phone)")
                 NotchController.shared.flash(symbol: failed == 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill", text: text)
             }
+        }
+    }
+
+    // MARK: Pause, resume, stop
+
+    /// Whether the phone understands Pause / Resume / Stop for transfers.
+    var canControlTransfers: Bool { phone?.caps.contains(Caps.fileCtl) == true && isConnected }
+
+    func pauseTransfer(_ id: String) { transferControl("file_pause", id: id, fromPhone: false) }
+    func resumeTransfer(_ id: String) { transferControl("file_resume", id: id, fromPhone: false) }
+    func stopTransfer(_ id: String) { transferControl("file_cancel", id: id, fromPhone: false) }
+
+    /// `file_pause` / `file_resume` / `file_cancel`, pressed here (`fromPhone` false: also tell the phone) or on
+    /// the phone. Works for both directions: the sender stops sending (and keeps the file to continue), the
+    /// receiver keeps what it has (or deletes it, when stopped).
+    private func transferControl(_ t: String, id: String, fromPhone: Bool) {
+        guard let tr = transfers.first(where: { $0.id == id }) else { return }
+        if !fromPhone { active?.send(["t": t, "id": id]) }
+        let sending = tr.direction == .toPhone
+        switch t {
+        case "file_pause":
+            guard tr.state == .active else { return }
+            if sending {
+                sendStops.set(id, .pause)
+            } else {
+                fileQueue.async {
+                    guard let file = self.incoming.removeValue(forKey: id) else { return }
+                    try? file.handle.close()
+                    let size = self.incomingSize.removeValue(forKey: id) ?? 0
+                    self.pausedIn[id] = (file.url, size, file.folder)
+                }
+                updateTransfer(id) { $0.state = .paused; $0.byUser = true }
+            }
+        case "file_resume":
+            guard tr.state == .paused else { return }
+            if sending {
+                guard let conn = active else { return }
+                updateTransfer(id) { $0.state = .active; $0.byUser = false }
+                fileQueue.async {
+                    guard let o = self.pausedOut.removeValue(forKey: id) else { return }
+                    self.stream(o.url, id: id, size: o.size, over: conn, sendName: o.sendName, folder: o.folder,
+                                label: o.label, temp: o.temp, ask: true)
+                }
+            } else {
+                // The phone sends it again from where it stopped (its file_start finds the part kept here).
+                updateTransfer(id) { $0.byUser = false }
+            }
+        case "file_cancel":
+            guard tr.state == .active || tr.state == .paused else { return }
+            if sending {
+                if tr.state == .active { sendStops.set(id, .cancel) }
+                fileQueue.async {
+                    if let o = self.pausedOut.removeValue(forKey: id), o.temp { try? FileManager.default.removeItem(at: o.url) }
+                }
+            } else {
+                fileQueue.async {
+                    if let file = self.incoming.removeValue(forKey: id) {
+                        try? file.handle.close()
+                        try? FileManager.default.removeItem(at: file.url)
+                    }
+                    self.incomingSize[id] = nil
+                    if let p = self.pausedIn.removeValue(forKey: id) { try? FileManager.default.removeItem(at: p.url) }
+                }
+            }
+            updateTransfer(id) { $0.state = .stopped; $0.byUser = false }
+        default: break
         }
     }
 
@@ -1840,6 +1944,15 @@ final class FileReplies {
 }
 
 /// A date read and written from several threads.
+/// Pause or Stop pressed for sends in progress, by id.
+final class LockedStops {
+    enum Kind { case pause, cancel }
+    private let lock = NSLock()
+    private var stops: [String: Kind] = [:]
+    func set(_ id: String, _ k: Kind) { lock.lock(); stops[id] = k; lock.unlock() }
+    func take(_ id: String) -> Kind? { lock.lock(); defer { lock.unlock() }; return stops.removeValue(forKey: id) }
+}
+
 final class LockedDate {
     private let lock = NSLock()
     private var date = Date()

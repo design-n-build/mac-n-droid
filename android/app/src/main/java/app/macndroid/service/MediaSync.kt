@@ -30,6 +30,8 @@ class MediaSync(private val ctx: Context) {
     private class Player(val controller: MediaController, val callback: MediaController.Callback) {
         val id: String = controller.packageName
         var playingSince = 0L
+        /** When its track last changed (elapsed realtime), to tell a newly opened video from an old paused one. */
+        var changedAt = SystemClock.elapsedRealtime()
         var lastSignature = ""
         var lastArtKey: String? = null
         var sent = false
@@ -49,7 +51,9 @@ class MediaSync(private val ctx: Context) {
             push(p)
             handler.postDelayed({ MacMusic.refresh() }, 500)
         }
-        override fun onMetadataChanged(metadata: MediaMetadata?) { players[token()]?.let(::push) }
+        override fun onMetadataChanged(metadata: MediaMetadata?) {
+            players[token()]?.let { it.changedAt = SystemClock.elapsedRealtime(); push(it) }
+        }
         override fun onSessionDestroyed() = refreshSessions()
     }
 
@@ -173,11 +177,15 @@ class MediaSync(private val ctx: Context) {
             host.endsWith("spotify.com") || host == "spotify.link" -> setOf("com.spotify.music")
             else -> emptySet()
         }
+        // Paused here counts too: it carries on from the same spot there (and plays).
+        val paused = players.values.filter { !isPlaying(it.controller.playbackState) && isAlive(it.controller.playbackState) }
         val p = playing.firstOrNull { it.controller.packageName == from } ?: playing.firstOrNull { it.controller.packageName in forHost }
+            ?: paused.firstOrNull { it.controller.packageName == from } ?: paused.firstOrNull { it.controller.packageName in forHost }
             ?: return url
         val st = p.controller.playbackState
-        val pos = if (st == null) 0L else st.position + ((SystemClock.elapsedRealtime() - st.lastPositionUpdateTime) * st.playbackSpeed).toLong()
-        p.controller.transportControls.pause()
+        val pos = if (st == null) 0L else if (!isPlaying(st)) st.position
+            else st.position + ((SystemClock.elapsedRealtime() - st.lastPositionUpdateTime) * st.playbackSpeed).toLong()
+        if (isPlaying(st)) p.controller.transportControls.pause()
         if (!(host.endsWith("youtube.com") || host == "youtu.be") || pos < 5_000) return url
         return runCatching {
             val u = android.net.Uri.parse(url)
@@ -185,6 +193,30 @@ class MediaSync(private val ctx: Context) {
             u.queryParameterNames.filter { it != "t" }.forEach { k -> u.getQueryParameters(k).forEach { b.appendQueryParameter(k, it) } }
             b.appendQueryParameter("t", "${pos / 1000}s").build().toString()
         }.getOrDefault(url)
+    }
+
+    /**
+     * A YouTube or Spotify link from the computer just opened here to carry on what was playing there: if the app
+     * opens it paused, start it. Checks for a few seconds while the app loads; stops once it's playing.
+     */
+    fun expectPlay(url: String) {
+        val host = runCatching { android.net.Uri.parse(url).host?.lowercase() }.getOrNull() ?: return
+        val pkgs = when {
+            host == "music.youtube.com" -> setOf("com.google.android.apps.youtube.music")
+            host.endsWith("youtube.com") || host == "youtu.be" -> setOf("com.google.android.youtube")
+            host.endsWith("spotify.com") || host == "spotify.link" -> setOf("com.spotify.music")
+            else -> return
+        }
+        val started = SystemClock.elapsedRealtime()
+        var done = false
+        for (delay in listOf(2_500L, 4_500L, 7_000L, 10_000L)) handler.postDelayed({
+            if (done) return@postDelayed
+            val p = players.values.filter { it.controller.packageName in pkgs }.maxByOrNull { it.changedAt } ?: return@postDelayed
+            if (isPlaying(p.controller.playbackState)) { done = true; return@postDelayed }
+            // Only a session that changed since the link opened (the new video), not one left paused earlier.
+            if (p.changedAt < started) return@postDelayed
+            p.controller.transportControls.play()
+        }, delay)
     }
 
     /** `id` picks the player (package name); without it, the most recently playing one. */

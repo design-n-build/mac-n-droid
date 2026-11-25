@@ -42,9 +42,12 @@ data class TransferItem(
     val time: Long = System.currentTimeMillis(),
     /** Why it failed, when there's something useful to say ("Not enough space on this phone"). */
     val note: String? = null,
+    /** Paused with the Pause button (here or on the computer), not by a dropped connection. */
+    val byUser: Boolean = false,
 ) {
-    /** `Paused`: the connection dropped; it continues where it stopped when the computer is back. */
-    enum class State { Active, Paused, Done, Failed }
+    /** `Paused`: the connection dropped (it continues where it stopped when the computer is back), or someone
+     *  paused it ([byUser]). `Stopped`: someone stopped it. */
+    enum class State { Active, Paused, Done, Failed, Stopped }
     val isFolder: Boolean get() = mime == FOLDER_MIME
     val progress: Float get() = if (size > 0) (bytes.toFloat() / size).coerceIn(0f, 1f) else if (state == State.Done) 1f else 0f
 }
@@ -82,6 +85,8 @@ class FileTransfers(private val ctx: Context) {
         val uri: Uri, val name: String, val size: Long, val mime: String, val folder: Boolean, val label: String,
         /** A temporary zip of a folder: deleted once it's through. */
         val zip: File?,
+        /** Paused with the Pause button: waits for Resume, not for the computer to reconnect. */
+        val byUser: Boolean = false,
     )
 
     companion object {
@@ -124,7 +129,10 @@ class FileTransfers(private val ctx: Context) {
 
     private fun humanSize(n: Long): String = android.text.format.Formatter.formatShortFileSize(ctx, n)
 
-    private val incoming = HashMap<String, Incoming>()   // touched only on the Link read thread
+    /** Written on the Link read thread; Pause and Stop may take one out from the main thread. */
+    private val incoming = java.util.concurrent.ConcurrentHashMap<String, Incoming>()
+    /** Pause or Stop pressed for a send in progress, by id (checked between pieces). */
+    private val sendStops = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val sendLock = Mutex()
 
     // MARK: Mac → phone
@@ -137,7 +145,8 @@ class FileTransfers(private val ctx: Context) {
             "file_start" -> start(id, msg)
             "file_chunk" -> incoming[id]?.let { f ->
                 val data = Base64.decode(msg.optString("data"), Base64.DEFAULT)
-                f.out.write(data)
+                // (Paused or stopped at this moment: the stream is closed, and this piece comes again.)
+                if (runCatching { f.out.write(data) }.isFailure) return
                 val before = f.written
                 f.written += data.size
                 // Throttle UI updates to ~every 1 MiB.
@@ -331,12 +340,66 @@ class FileTransfers(private val ctx: Context) {
 
     /** The computer is back: send what was cut off, with the same ids, so it continues where it stopped. */
     fun resume() {
-        val list = synchronized(pausedOut) { pausedOut.toMap().also { pausedOut.clear() } }
+        val list = synchronized(pausedOut) {
+            pausedOut.filterValues { !it.byUser }.also { l -> l.keys.forEach { pausedOut.remove(it) } }
+        }
         for ((id, o) in list) {
             Transfers.update(id) { it.copy(state = TransferItem.State.Active) }
             synchronized(sendBatch) { sendsActive++ }
             Link.scope.launch {
                 sendLock.withLock { stream(o.uri, id, o.name, o.size, o.mime, clip = false, folder = o.folder, label = o.label, zip = o.zip) }
+            }
+        }
+    }
+
+    // MARK: Pause, resume, stop
+
+    /**
+     * `file_pause` / `file_resume` / `file_cancel` for a transfer, pressed here ([fromComputer] false: the computer
+     * is told too) or on the computer. The sender stops sending and keeps the file to continue; the receiver keeps
+     * what it has, or deletes it when stopped.
+     */
+    fun control(t: String, id: String, fromComputer: Boolean) {
+        val item = Transfers.items.value.firstOrNull { it.id == id } ?: return
+        if (!fromComputer) Link.post(JSONObject().put("t", t).put("id", id))
+        when (t) {
+            "file_pause" -> {
+                if (item.state != TransferItem.State.Active) return
+                if (item.outgoing) { sendStops[id] = t; return }
+                val f = incoming.remove(id) ?: return
+                runCatching { f.out.close() }
+                synchronized(pausedIn) { pausedIn[id] = f }
+                Transfers.update(id) { it.copy(state = TransferItem.State.Paused, bytes = f.written, byUser = true) }
+            }
+            "file_resume" -> {
+                if (item.state != TransferItem.State.Paused) return
+                if (!item.outgoing) {
+                    // The computer sends it again from where it stopped (its file_start finds the part kept here).
+                    Transfers.update(id) { it.copy(byUser = false) }
+                    return
+                }
+                val o = synchronized(pausedOut) { pausedOut.remove(id) } ?: return
+                Transfers.update(id) { it.copy(state = TransferItem.State.Active, byUser = false) }
+                synchronized(sendBatch) { sendsActive++ }
+                Link.scope.launch {
+                    sendLock.withLock { stream(o.uri, id, o.name, o.size, o.mime, clip = false, folder = o.folder, label = o.label, zip = o.zip) }
+                }
+            }
+            "file_cancel" -> {
+                if (item.state != TransferItem.State.Active && item.state != TransferItem.State.Paused) return
+                if (item.outgoing) {
+                    if (item.state == TransferItem.State.Active) sendStops[id] = t
+                    synchronized(pausedOut) { pausedOut.remove(id) }?.zip?.delete()
+                } else {
+                    val f = incoming.remove(id) ?: synchronized(pausedIn) { pausedIn.remove(id) }
+                    if (f != null) {
+                        runCatching { f.out.close() }
+                        f.clipFile?.delete()
+                        f.folderZip?.delete()
+                        f.uri?.let { runCatching { ctx.contentResolver.delete(it, null, null) } }
+                    }
+                }
+                Transfers.update(id) { it.copy(state = TransferItem.State.Stopped, byUser = false) }
             }
         }
     }
@@ -482,6 +545,7 @@ class FileTransfers(private val ctx: Context) {
         var ok = Link.send(start)
         var dropped = !ok
         var refusedFree: Long? = null
+        var stopped: String? = null
         var sent = 0L
         if (ok && answer != null) {
             val a = kotlinx.coroutines.withTimeoutOrNull(20_000) { answer.await() }
@@ -500,6 +564,8 @@ class FileTransfers(private val ctx: Context) {
                     while (skip > 0) { val n = input.skip(skip); if (n <= 0) break; skip -= n }
                     val buf = ByteArray(256 * 1024)
                     while (ok) {
+                        sendStops.remove(id)?.let { stopped = it; ok = false }
+                        if (!ok) break
                         val n = readFully(input, buf)
                         if (n <= 0) break
                         ok = Link.send(JSONObject().put("t", "file_chunk").put("id", id)
@@ -515,18 +581,25 @@ class FileTransfers(private val ctx: Context) {
             }
         }
         if (ok) { ok = Link.send(JSONObject().put("t", "file_end").put("id", id)); dropped = !ok }
-        val paused = !ok && dropped && ask
+        sendStops.remove(id)
+        val paused = (!ok && dropped && ask) || stopped == "file_pause"
         if (paused) {
-            synchronized(pausedOut) { pausedOut[id] = Outgoing(uri, name, size, mime, folder, label, zip) }
+            synchronized(pausedOut) { pausedOut[id] = Outgoing(uri, name, size, mime, folder, label, zip, byUser = stopped != null) }
         } else {
             zip?.delete()
         }
         val mac = app.macndroid.core.Prefs.pairing.value?.macName ?: Computer.word
         Transfers.update(id) {
-            it.copy(bytes = sent, state = when { ok -> TransferItem.State.Done; paused -> TransferItem.State.Paused; else -> TransferItem.State.Failed },
+            it.copy(bytes = sent, byUser = stopped == "file_pause",
+                state = when {
+                    ok -> TransferItem.State.Done
+                    paused -> TransferItem.State.Paused
+                    stopped != null -> TransferItem.State.Stopped
+                    else -> TransferItem.State.Failed
+                },
                 note = refusedFree?.let { f -> "Not enough space on $mac (${humanSize(f)} free)" })
         }
-        if (paused) { synchronized(sendBatch) { sendsActive-- }; return }
+        if (paused || stopped != null) { synchronized(sendBatch) { sendsActive-- }; return }
         if (galleryView) return
         if (clip) {
             app.macndroid.core.Haptics.play(if (ok) app.macndroid.core.Haptics.Kind.Tick else app.macndroid.core.Haptics.Kind.Failure)

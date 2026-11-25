@@ -88,7 +88,16 @@ final class MacMediaMonitor {
     }
 
     /// From the browser extension. `nil` ends a tab (a key ending in ":" ends all of a browser's tabs).
+    /// A page just opened here to carry on what was playing on the phone: if the browser leaves it paused
+    /// (autoplay rules), start it once it shows up.
+    private var expected: (url: URL, until: Date)?
+    func expectPlay(_ url: URL) { expected = (url, Date().addingTimeInterval(25)) }
+
     func setBrowser(_ key: String, _ b: BrowserBridge.Track?) {
+        if let b, let e = expected, let s = b.url, let page = URL(string: s), MediaHandoff.samePage(page, e.url) {
+            expected = nil
+            if !b.playing, Date() < e.until { browserCommand?("play", key) }
+        }
         if let b {
             let old = browser[key]
             let changed = old?.title != b.title || old?.playing != b.playing

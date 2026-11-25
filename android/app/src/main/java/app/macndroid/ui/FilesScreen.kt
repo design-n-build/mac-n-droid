@@ -176,11 +176,29 @@ private fun FileCard(t: TransferItem, mac: String) {
                     TransferItem.State.Paused -> {
                         LinearProgressIndicator(progress = { t.progress }, Modifier.fillMaxWidth().padding(vertical = 6.dp),
                             color = MaterialTheme.colorScheme.outline)
-                        Text("Paused · continues when $mac reconnects",
+                        Text(if (t.byUser) "Paused · ${Formatter.formatShortFileSize(ctx, t.bytes)} of ${Formatter.formatShortFileSize(ctx, t.size)}"
+                            else "Paused · continues when $mac reconnects",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TransferItem.State.Failed -> Text(t.note ?: "Transfer failed", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error)
+                    TransferItem.State.Stopped -> Text("Stopped", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            val connected by app.macndroid.core.Link.status.collectAsState()
+            val controls = connected == app.macndroid.core.Link.Status.Connected &&
+                app.macndroid.core.Link.FILE_CTL in app.macndroid.core.Link.computerCaps &&
+                (t.state == TransferItem.State.Active || (t.state == TransferItem.State.Paused && t.byUser))
+            if (controls) {
+                val files = app.macndroid.service.SyncService.instance?.files
+                val paused = t.state == TransferItem.State.Paused
+                Spacer(Modifier.width(4.dp))
+                FilledTonalIconButton(onClick = { files?.control(if (paused) "file_resume" else "file_pause", t.id, fromComputer = false) }) {
+                    Icon(if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause, if (paused) "Resume" else "Pause")
+                }
+                IconButton(onClick = { files?.control("file_cancel", t.id, fromComputer = false) }) {
+                    Icon(Icons.Outlined.Close, "Stop")
                 }
             }
             if (canOpen) {

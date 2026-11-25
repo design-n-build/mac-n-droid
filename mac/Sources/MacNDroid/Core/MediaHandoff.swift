@@ -32,6 +32,17 @@ enum MediaHandoff {
         }
     }
 
+    /// The phone app that plays this kind of page (a YouTube link and the YouTube app).
+    static func samePlayerSite(np: NowPlaying, _ url: URL) -> Bool {
+        let host = url.host?.lowercased() ?? ""
+        switch np.pkg {
+        case youTubeMusic: return host == "music.youtube.com" || host.hasSuffix("youtube.com") || host == "youtu.be"
+        case youTube: return host.hasSuffix("youtube.com") || host == "youtu.be"
+        case "com.spotify.music": return host.hasSuffix("spotify.com") || host == "spotify.link"
+        default: return false
+        }
+    }
+
     static func isVideoID(_ s: String) -> Bool {
         s.count == 11 && s.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
     }

@@ -31,6 +31,7 @@ import org.json.JSONObject
  */
 object MacMusic {
     private const val NOTIF = 70
+    private const val PLAY_HERE = "play_here"
     private var session: MediaSession? = null
     private var ctx: Context? = null
     private var art: Bitmap? = null
@@ -109,6 +110,9 @@ object MacMusic {
                 override fun onSkipToNext() = command("next")
                 override fun onSkipToPrevious() = command("prev")
                 override fun onStop() = command("pause")
+                override fun onCustomAction(action: String, extras: android.os.Bundle?) {
+                    if (action == PLAY_HERE) command("play_here")
+                }
             })
             s.setSessionActivity(PendingIntent.getActivity(app, 0, Intent(app, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             session = s
@@ -139,6 +143,13 @@ object MacMusic {
                 PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS)
             .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, posMs, if (playing) 1f else 0f,
                 SystemClock.elapsedRealtime())
+            .apply {
+                // Android 13+ builds the media player in Quick Settings and on the lock screen from the session,
+                // not the notification's buttons: Play on phone is a custom action there.
+                if (Link.PLAY_ON in Link.computerCaps) {
+                    addCustomAction(PlaybackState.CustomAction.Builder(PLAY_HERE, "Play on phone", R.drawable.ic_phone_handoff).build())
+                }
+            }
             .build())
         applyVolume(s)
         s.isActive = true
