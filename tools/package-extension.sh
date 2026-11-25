@@ -10,7 +10,7 @@ OUT="$ROOT/release"
 mkdir -p "$OUT"
 for store in chrome edge firefox; do
   TMP="$(mktemp -d)"
-  (cd "$ROOT/browser-extension" && cp -R background.js content.js popup.html popup.js icons "$TMP/")
+  (cd "$ROOT/browser-extension" && cp -R background.js content.js popup.html popup.js welcome.html welcome.js icons "$TMP/")
   python3 - "$ROOT/browser-extension/manifest.json" "$TMP/manifest.json" "$store" "$VERSION" <<'PY'
 import json, sys
 src, dst, store, version = sys.argv[1:]

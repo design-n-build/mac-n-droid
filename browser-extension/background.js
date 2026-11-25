@@ -70,7 +70,12 @@ setInterval(() => { if (open) send({ t: "ping" }); else if (anythingPlaying()) c
 chrome.alarms.create("reconnect", { periodInMinutes: 1 });
 chrome.alarms.onAlarm.addListener(() => { if (anythingPlaying()) connect(); });
 chrome.runtime.onStartup.addListener(() => attachToOpenTabs());
-chrome.runtime.onInstalled.addListener(() => { setUpMenus(); attachToOpenTabs(); });
+chrome.runtime.onInstalled.addListener((d) => {
+  setUpMenus();
+  attachToOpenTabs();
+  // A new install: the setup page says to get the app and pair a phone, and ticks each step off as it happens.
+  if (d.reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
+});
 
 // Browsers only add content scripts to pages loaded after the extension: add it to tabs already open
 // (a YouTube tab playing when the extension was installed or updated).

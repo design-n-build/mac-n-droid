@@ -7,14 +7,17 @@ let getApp = false;
 chrome.runtime.sendMessage({ t: "status" }, (s) => {
   s = s || {};
   if (!s.app) {
-    // The app isn't running, or isn't installed yet: say where to get it.
+    // The app isn't running, or isn't installed yet: say where to get it, and offer the setup steps.
     getApp = true;
     $("status").textContent = "The app isn't running";
     $("send").textContent = "Get the Mac n Droid App";
     $("send").disabled = false;
+    $("setup").hidden = false;
     $("note").textContent = "Open Mac n Droid on this computer. Don't have it yet? It's free for Mac, Windows and Linux.";
   } else if (!s.connected) {
     $("status").textContent = "Phone not connected";
+    $("setup").hidden = false;
+    $("setup").textContent = "How to Connect Your Phone";
   } else {
     $("phone").textContent = s.phone || "Phone";
     $("status").textContent = "Connected";
@@ -43,4 +46,9 @@ $("send").addEventListener("click", async () => {
       $("note").textContent = (r && r.error) || "Couldn't open this page on your phone.";
     }
   });
+});
+
+$("setup").addEventListener("click", () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
+  window.close();
 });
