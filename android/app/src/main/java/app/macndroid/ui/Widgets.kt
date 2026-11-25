@@ -27,15 +27,15 @@ import org.json.JSONObject
  * and picks the one that fits as it's resized:
  *  - 1×1 ([Size.One]): the logo, a switch for sharing: filled while on, dimmed with a pause badge while paused.
  *  - 2×1 ([Size.Pill]): a pill with where sharing stands and the main button, Send files.
- *  - One row, wider ([Size.Row3], [Size.Row4]): Send files as a wide pill, then clipboard, notifications on the
- *    computer (switch), sharing (switch, the logo) and, with room, open the app.
- *  - 2×2 ([Size.Clover]): a four-leaf shape, one button per leaf and Send files in the middle.
- *  - 3×2 and up ([Size.Player]): the computer's music (Play on phone, play/pause) over the row of buttons; taller
- *    ([Size.Full]) adds the connection and previous/next.
+ *  - One row, wider ([Size.Row3], [Size.Row4]): equal buttons, Send files first (a pill), then clipboard,
+ *    notifications on the computer (switch), sharing (switch, the logo) and, with room, open the app.
+ *  - 2×2 ([Size.Grid]): four of those in a grid.
+ *  - 3×2 and up ([Size.Player]): the computer's music like YouTube Music's widget (cover, title, Play on phone,
+ *    play/pause) over the row of buttons, which fills the rest.
  * Pause appears only for music; sharing is the logo, so the two never look alike.
  */
 object Widgets {
-    private enum class Size { One, Pill, Row3, Row4, Clover, Player, PlayerWide, Full, FullWide }
+    private enum class Size { One, Pill, Row3, Row4, Grid, Player, PlayerWide }
 
     /** Each layout and the smallest size (dp) it's shown at; the launcher picks the largest that fits. One row is
      *  about 100 dp tall on a Pixel and 80 on a Samsung, so two rows start at 150. */
@@ -44,11 +44,9 @@ object Widgets {
         Size.Pill to SizeF(110f, 40f),
         Size.Row3 to SizeF(200f, 40f),
         Size.Row4 to SizeF(280f, 40f),
-        Size.Clover to SizeF(110f, 150f),
+        Size.Grid to SizeF(110f, 150f),
         Size.Player to SizeF(200f, 150f),
         Size.PlayerWide to SizeF(280f, 150f),
-        Size.Full to SizeF(200f, 250f),
-        Size.FullWide to SizeF(280f, 250f),
     )
 
     /** Redraw the widget (pausing, connecting, the computer's music changing…). */
@@ -89,9 +87,8 @@ object Widgets {
         Size.One -> one(ctx, s)
         Size.Pill -> pill(ctx, s)
         Size.Row3, Size.Row4 -> RemoteViews(ctx.packageName, R.layout.widget_row).apply { buttons(ctx, this, s, open = size == Size.Row4) }
-        Size.Clover -> clover(ctx, s)
-        Size.Player, Size.PlayerWide, Size.Full, Size.FullWide ->
-            player(ctx, s, tall = size == Size.Full || size == Size.FullWide, wide = size == Size.PlayerWide || size == Size.FullWide)
+        Size.Grid -> grid(ctx, s)
+        Size.Player, Size.PlayerWide -> player(ctx, s, wide = size == Size.PlayerWide)
     }
 
     // MARK: 1×1
@@ -123,19 +120,17 @@ object Widgets {
 
     // MARK: 2×2
 
-    private fun clover(ctx: Context, s: State) = RemoteViews(ctx.packageName, R.layout.widget_clover).apply {
+    private fun grid(ctx: Context, s: State) = RemoteViews(ctx.packageName, R.layout.widget_grid).apply {
         setOnClickPendingIntent(R.id.primary, activity(ctx, PickFilesActivity::class.java, 1))
         setOnClickPendingIntent(R.id.t_clip, activity(ctx, SendClipboardActivity::class.java, 2))
-        setOnClickPendingIntent(R.id.t_open, activity(ctx, MainActivity::class.java, 3))
-        switches(ctx, this, s, tiles = false)
+        switches(ctx, this, s, tiles = true)
     }
 
     // MARK: one row of buttons (also under the music)
 
     /** The main button and the tonal ones; [open]: room for the fourth (open the app). */
-    private fun buttons(ctx: Context, rv: RemoteViews, s: State, open: Boolean, label: Boolean = false) = rv.apply {
+    private fun buttons(ctx: Context, rv: RemoteViews, s: State, open: Boolean) = rv.apply {
         setOnClickPendingIntent(R.id.primary, activity(ctx, PickFilesActivity::class.java, 1))
-        setViewVisibility(R.id.primary_label, if (label) View.VISIBLE else View.GONE)
         setOnClickPendingIntent(R.id.t_clip, activity(ctx, SendClipboardActivity::class.java, 2))
         setViewVisibility(R.id.t_open, if (open) View.VISIBLE else View.GONE)
         setOnClickPendingIntent(R.id.t_open, activity(ctx, MainActivity::class.java, 3))
@@ -158,61 +153,47 @@ object Widgets {
 
     // MARK: 3×2 and larger
 
-    private fun player(ctx: Context, s: State, tall: Boolean, wide: Boolean) = RemoteViews(ctx.packageName, R.layout.widget_player).apply {
-        // The connection line (tall sizes).
-        setViewVisibility(R.id.header, if (tall) View.VISIBLE else View.GONE)
-        setTextViewText(R.id.header_text, when {
-            !s.paired -> "Mac n Droid · Not paired"
-            s.paused -> "Sharing with ${s.computer} paused"
-            s.connected -> "Connected to ${s.computer}"
-            else -> "${s.computer.replaceFirstChar { it.uppercase() }} is away"
-        })
-        // The computer's music, or why there isn't any.
+    private fun player(ctx: Context, s: State, wide: Boolean) = RemoteViews(ctx.packageName, R.layout.widget_player).apply {
         val t = s.track
         val music = s.music && t != null
-        setViewVisibility(R.id.play_small, if (music && !tall) View.VISIBLE else View.GONE)
-        setViewVisibility(R.id.here_small, if (music && s.playOn && !tall) View.VISIBLE else View.GONE)
-        setViewVisibility(R.id.controls, if (music && tall) View.VISIBLE else View.GONE)
-        setViewVisibility(R.id.here, if (s.playOn) View.VISIBLE else View.GONE)
-        setViewVisibility(R.id.here_label, if (wide) View.VISIBLE else View.GONE)
+        // Wide: the full-size buttons and the cover; three cells: narrower buttons and no cover, for the title.
+        val (here, play) = if (wide) R.id.here to R.id.play else R.id.here_n to R.id.play_n
+        listOf(R.id.here, R.id.play, R.id.here_n, R.id.play_n).forEach { setViewVisibility(it, View.GONE) }
+        if (music) setViewVisibility(play, View.VISIBLE)
+        if (music && s.playOn) setViewVisibility(here, View.VISIBLE)
+        setViewVisibility(R.id.art_frame, if (music && !wide) View.GONE else View.VISIBLE)
         if (music && t != null) {
             setTextViewText(R.id.title, t.title)
             setTextViewText(R.id.subtitle, listOf(t.artist, t.app).filter { it.isNotBlank() }.joinToString(" · ")
                 .ifEmpty { "On ${s.computer}" })
-            for (id in listOf(R.id.play, R.id.play_small)) {
-                setImageViewResource(id, if (t.playing) R.drawable.ic_w_pause else R.drawable.ic_w_play)
-                setContentDescription(id, if (t.playing) "Pause" else "Play")
-                setOnClickPendingIntent(id, action(ctx, ACTION_MUSIC, if (t.playing) "pause" else "play"))
-            }
-            setOnClickPendingIntent(R.id.prev, action(ctx, ACTION_MUSIC, "prev"))
-            setOnClickPendingIntent(R.id.next, action(ctx, ACTION_MUSIC, "next"))
-            setOnClickPendingIntent(R.id.here, action(ctx, ACTION_PLAY_HERE))
-            setOnClickPendingIntent(R.id.here_small, action(ctx, ACTION_PLAY_HERE))
+            setImageViewResource(play, if (t.playing) R.drawable.ic_w_pause else R.drawable.ic_w_play)
+            setContentDescription(play, if (t.playing) "Pause" else "Play")
+            setOnClickPendingIntent(play, action(ctx, ACTION_MUSIC, if (t.playing) "pause" else "play"))
+            setOnClickPendingIntent(here, action(ctx, ACTION_PLAY_HERE))
         } else {
             setTextViewText(R.id.title, when {
                 !s.paired -> "Not paired"
+                s.paused -> "Sharing paused"
                 !s.connected -> "${s.computer.replaceFirstChar { it.uppercase() }} is away"
-                !s.musicOn -> "Music on ${Computer.word} is off"
-                else -> "Nothing playing"
+                !s.musicOn -> "Connected to ${s.computer}"
+                else -> "Connected to ${s.computer}"
             })
             setTextViewText(R.id.subtitle, when {
                 !s.paired -> "Open Mac n Droid to pair"
+                s.paused -> "Tap the logo to resume"
                 !s.connected -> "Open Mac n Droid on ${Computer.your}"
-                !s.musicOn -> "Turn it on in Mac n Droid"
-                else -> "Music and videos on ${s.computer} show here"
+                !s.musicOn -> "Music from ${Computer.your} is off in Mac n Droid"
+                else -> "Music playing there shows here"
             })
         }
         setOnClickPendingIntent(R.id.music, activity(ctx, MainActivity::class.java, 5))
         val art = s.art
         val showArt = music && art != null
         if (showArt) setImageViewBitmap(R.id.art, art)
-        // Three cells wide with the buttons beside it: the title needs the room more than the cover does.
-        setViewVisibility(R.id.art_frame, if (music && !wide && !tall) View.GONE else View.VISIBLE)
-        setViewPadding(R.id.texts, if (music && !wide && !tall) 4.dp(ctx) else 12.dp(ctx), 0, 0, 0)
         setViewVisibility(R.id.art, if (showArt) View.VISIBLE else View.GONE)
         setViewVisibility(R.id.art_placeholder, if (showArt) View.GONE else View.VISIBLE)
         // Not playing: the logo instead of a music note says this is about sharing.
-        setImageViewResource(R.id.art_placeholder, if (music) R.drawable.ic_w_music else R.drawable.ic_stat_logo)
+        setImageViewResource(R.id.art_placeholder, if (music) R.drawable.widget_ph_music else R.drawable.widget_ph_logo)
         buttons(ctx, this, s, open = wide)
     }
 
@@ -222,8 +203,6 @@ object Widgets {
         s.connected -> "Sharing on"
         else -> "Away"
     }
-
-    private fun Int.dp(ctx: Context) = (this * ctx.resources.displayMetrics.density).toInt()
 
     /** An icon's colour, changed after the layout is made. */
     private fun tint(rv: RemoteViews, id: Int, color: Int) {
@@ -236,7 +215,7 @@ object Widgets {
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(out)
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
-        val r = size * 14f / 44f   // the same corners as the placeholder (14dp on 44dp)
+        val r = size * 20f / 96f   // the same corners as the placeholder (20dp on 96dp)
         c.drawRoundRect(0f, 0f, size.toFloat(), size.toFloat(), r, r, paint)
         paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
         val side = minOf(b.width, b.height)

@@ -169,6 +169,15 @@ def search_url(app: str, title: str, artist: str) -> str | None:
 YOUTUBE, YOUTUBE_MUSIC = "com.google.android.youtube", "com.google.android.apps.youtube.music"
 
 
+def title_matches(song: str, video: str) -> bool:
+    """Every word of the song's name (without "(Male)", "[Remix]"…) is in the video's title."""
+    import re
+    base = re.sub(r"\s*[(\[].*?[)\]]", "", song) or song
+    want = re.findall(r"\w+", base.lower())
+    have = set(re.findall(r"\w+", video.lower()))
+    return bool(want) and all(w in have for w in want)
+
+
 def resolve_computer_url(p) -> str | None:
     """The page for what the phone is playing (runs off the UI thread: it may look YouTube up)."""
     if p.url.startswith("https://"):
@@ -182,15 +191,24 @@ def resolve_computer_url(p) -> str | None:
 
     def watch(vid):
         return with_time(f"https://{'music' if music else 'www'}.youtube.com/watch?v={vid}", p.now() / 1000)
+    # The phone's id only when YouTube says that video is this song (some apps report another id).
     if re.fullmatch(r"[A-Za-z0-9_-]{11}", p.media_id or ""):
-        return watch(p.media_id)
+        try:
+            import json
+            u = "https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=" + p.media_id
+            title = json.loads(urllib.request.urlopen(u, timeout=5).read()).get("title", "")
+            if title_matches(p.title, title):
+                return watch(p.media_id)
+        except (OSError, ValueError):
+            pass
     try:
         q = urllib.parse.quote(" ".join(x for x in (p.title, p.artist) if x))
         req = urllib.request.Request("https://www.youtube.com/results?search_query=" + q, headers={
             "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
             "Accept-Language": "en"})
         html = urllib.request.urlopen(req, timeout=6).read().decode("utf-8", "replace")
-        m = re.search(r'"videoId":"([A-Za-z0-9_-]{11})"', html)
+        # A real result (videoRenderer), not an ad, a Short or a playlist.
+        m = re.search(r'"videoRenderer":\{"videoId":"([A-Za-z0-9_-]{11})"', html) or re.search(r'"videoId":"([A-Za-z0-9_-]{11})"', html)
         if m:
             return watch(m.group(1))
     except OSError:

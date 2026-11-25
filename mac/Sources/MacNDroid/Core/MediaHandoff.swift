@@ -26,10 +26,40 @@ enum MediaHandoff {
         func watch(_ id: String) -> URL? {
             withTime(URL(string: "https://\(music ? "music" : "www").youtube.com/watch?v=\(id)")!, seconds)
         }
-        if let id = np.mediaId, isVideoID(id) { completion(watch(id)); return }
-        firstVideoID(query: [np.title, np.artist].filter { !$0.isEmpty }.joined(separator: " ")) { id in
-            DispatchQueue.main.async { completion(id.flatMap(watch) ?? macURL(for: np)) }
+        let query = [np.title, np.artist].filter { !$0.isEmpty }.joined(separator: " ")
+        func search() {
+            firstVideoID(query: query) { id in
+                DispatchQueue.main.async { completion(id.flatMap(watch) ?? macURL(for: np)) }
+            }
         }
+        // The phone's id is used only when YouTube says that video is this song: some apps report an id that
+        // isn't the video (or one from earlier in the queue), and that played a different song.
+        guard let id = np.mediaId, isVideoID(id) else { search(); return }
+        videoTitle(id) { title in
+            if let title, titleMatches(np.title, title) { DispatchQueue.main.async { completion(watch(id)) } } else { search() }
+        }
+    }
+
+    /// The title YouTube gives a video id (oEmbed), or nil.
+    static func videoTitle(_ id: String, completion: @escaping (String?) -> Void) {
+        guard let url = URL(string: "https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=\(id)") else {
+            completion(nil); return
+        }
+        URLSession.shared.dataTask(with: URLRequest(url: url, timeoutInterval: 5)) { data, _, _ in
+            let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            completion(json?["title"] as? String)
+        }.resume()
+    }
+
+    /// Every word of the song's name (without "(Male)", "[Remix]"…) is in the video's title.
+    static func titleMatches(_ song: String, _ video: String) -> Bool {
+        func words(_ s: String) -> [String] {
+            s.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+        }
+        let base = song.replacingOccurrences(of: #"\s*[\(\[].*?[\)\]]"#, with: "", options: .regularExpression)
+        let want = words(base.isEmpty ? song : base)
+        let have = Set(words(video))
+        return !want.isEmpty && want.allSatisfy(have.contains)
     }
 
     /// The phone app that plays this kind of page (a YouTube link and the YouTube app).
@@ -58,10 +88,12 @@ enum MediaHandoff {
         req.setValue("en", forHTTPHeaderField: "Accept-Language")
         URLSession.shared.dataTask(with: req) { data, _, _ in
             guard let data, let html = String(data: data, encoding: .utf8),
-                  let r = html.range(of: #""videoId":"([A-Za-z0-9_-]{11})""#, options: .regularExpression) else {
+                  // A real result (videoRenderer), not an ad, a Short or a playlist.
+                  let r = html.range(of: #""videoRenderer":\{"videoId":"([A-Za-z0-9_-]{11})""#, options: .regularExpression)
+                    ?? html.range(of: #""videoId":"([A-Za-z0-9_-]{11})""#, options: .regularExpression) else {
                 completion(nil); return
             }
-            completion(String(html[r].dropFirst(11).dropLast(1)))
+            completion(String(html[r].suffix(13).dropFirst(1).dropLast(1)))
         }.resume()
     }
 

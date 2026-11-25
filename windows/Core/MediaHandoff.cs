@@ -24,7 +24,17 @@ public static class MediaHandoff
         if (url != null || (p.Pkg != YouTube && !music)) return ComputerUrl(p, url);
         var seconds = p.Now / 1000;
         string Watch(string id) => WithTime($"https://{(music ? "music" : "www")}.youtube.com/watch?v={id}", seconds);
-        if (mediaId is { Length: 11 } m && m.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) return Watch(m);
+        // The phone's id only when YouTube says that video is this song (some apps report another id).
+        if (mediaId is { Length: 11 } m && m.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+        {
+            try
+            {
+                var json = await Http.GetStringAsync("https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=" + m);
+                var title = System.Text.Json.JsonDocument.Parse(json).RootElement.GetProperty("title").GetString() ?? "";
+                if (TitleMatches(p.Title, title)) return Watch(m);
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or KeyNotFoundException) { }
+        }
         try
         {
             var q = Uri.EscapeDataString(string.Join(" ", new[] { p.Title, p.Artist }.Where(s => s.Length > 0)));
@@ -32,11 +42,23 @@ public static class MediaHandoff
             req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36");
             req.Headers.TryAddWithoutValidation("Accept-Language", "en");
             var html = await (await Http.SendAsync(req)).Content.ReadAsStringAsync();
-            var match = System.Text.RegularExpressions.Regex.Match(html, "\"videoId\":\"([A-Za-z0-9_-]{11})\"");
+            // A real result (videoRenderer), not an ad, a Short or a playlist.
+            var match = System.Text.RegularExpressions.Regex.Match(html, "\"videoRenderer\":\\{\"videoId\":\"([A-Za-z0-9_-]{11})\"");
+            if (!match.Success) match = System.Text.RegularExpressions.Regex.Match(html, "\"videoId\":\"([A-Za-z0-9_-]{11})\"");
             if (match.Success) return Watch(match.Groups[1].Value);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
         return ComputerUrl(p, url);
+    }
+
+    /// <summary>Every word of the song's name (without "(Male)", "[Remix]"…) is in the video's title.</summary>
+    public static bool TitleMatches(string song, string video)
+    {
+        static string[] Words(string s) => System.Text.RegularExpressions.Regex.Matches(s.ToLowerInvariant(), "\\w+").Select(x => x.Value).ToArray();
+        var bare = System.Text.RegularExpressions.Regex.Replace(song, "\\s*[(\\[].*?[)\\]]", "");
+        var want = Words(bare.Length > 0 ? bare : song);
+        var have = Words(video).ToHashSet();
+        return want.Length > 0 && want.All(have.Contains);
     }
 
     /// <summary>Something playing on this computer → a page for the phone to open.</summary>

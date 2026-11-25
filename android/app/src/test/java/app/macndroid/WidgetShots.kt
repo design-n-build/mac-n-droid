@@ -24,7 +24,7 @@ import java.io.File
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
 class WidgetShots {
     /** Launcher sizes (dp) on a Pixel: 1×1, 2×1, 3×1, 4×1, 2×2, 3×2, 4×2 and 4×3. */
-    private val sizes = listOf(75f to 100f, 160f to 100f, 240f to 100f, 330f to 100f, 160f to 210f, 240f to 210f, 330f to 210f, 330f to 320f)
+    private val sizes = listOf(75f to 100f, 160f to 100f, 240f to 100f, 320f to 100f, 160f to 210f, 240f to 210f, 320f to 210f, 320f to 320f)
 
     @Test fun light() = shoot("light")
 

@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 2×2: a four-leaf shape (Material 3 expressive), one button in each leaf and the main one in the middle. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="160dp" android:height="160dp" android:viewportWidth="100" android:viewportHeight="100">
-    <path android:fillColor="@color/w_bg"
-        android:pathData="M50,8 C60,8 66,0 76,0 C89,0 100,11 100,24 C100,34 92,40 92,50 C92,60 100,66 100,76 C100,89 89,100 76,100 C66,100 60,92 50,92 C40,92 34,100 24,100 C11,100 0,89 0,76 C0,66 8,60 8,50 C8,40 0,34 0,24 C0,11 11,0 24,0 C34,0 40,8 50,8 Z" />
-</vector>

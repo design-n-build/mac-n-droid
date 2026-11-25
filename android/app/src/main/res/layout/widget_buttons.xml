@@ -11,7 +11,7 @@
         android:id="@+id/primary"
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="1.5"
+        android:layout_weight="1"
         android:background="@drawable/widget_btn_primary"
         android:contentDescription="Send files"
         android:gravity="center"
