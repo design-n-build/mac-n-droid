@@ -282,7 +282,7 @@ private fun AppShell() {
     }
     @Composable fun TabIcon(t: Tab) {
         BadgedBox(badge = { if (t == Tab.Files && active > 0) Badge { Text("$active") } }) {
-            Icon(if (tab == t) t.selectedIcon else t.icon, null)
+            Icon(if (tab == t) t.selectedIcon else t.icon, t.label)
         }
     }
     // Tablets, foldables and landscape (600dp and wider): a navigation rail at the side and pages at a readable
@@ -320,7 +320,9 @@ private fun AppShell() {
                                 selected = tab == t,
                                 onClick = { tab = t },
                                 icon = { TabIcon(t) },
-                                label = { Text(t.label) },
+                                // Icons only: four labels of different lengths made the bar look uneven.
+                                label = null,
+                                alwaysShowLabel = false,
                             )
                         }
                     }
@@ -450,28 +452,48 @@ private fun HomeScreen() {
                     androidx.compose.animation.AnimatedContent(paused, label = "pause") { p ->
                         if (p) PausedCard(pausedUntil, macLabel) else StatusCard(status, macLabel)
                     }
-                    PausedGate(paused, gate) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.weight(1f)) {
-                            FilledTonalButton(
-                                onClick = { sendMenu = true },
-                                enabled = status == Link.Status.Connected,
-                                modifier = Modifier.fillMaxWidth().height(56.dp),
-                            ) {
-                                Icon(Icons.Outlined.UploadFile, null); Spacer(Modifier.width(8.dp)); Text("Send files", maxLines = 1)
-                            }
-                            SendMenu(sendMenu, onDismiss = { sendMenu = false },
-                                onFiles = { pickFiles.launch(arrayOf("*/*")) }, onFolder = { pickFolder.launch(null) })
-                            FlyAway(flown, Icons.Outlined.InsertDriveFile, Modifier.align(Alignment.Center))
+                    PausedGate(paused, gate) { BoxWithConstraints {
+                        // Side by side when both labels fit on one line; with large text or display size (Settings →
+                        // Display) each button gets its own line, so neither is cut short.
+                        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+                        val style = MaterialTheme.typography.labelLarge
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        val labelWidth = with(density) {
+                            maxOf(measurer.measure("Send files", style).size.width,
+                                  measurer.measure("Send clipboard", style).size.width).toDp()
                         }
-                        Box(Modifier.weight(1f)) {
-                            FilledTonalButton(
-                                onClick = { sendClipboard() },
-                                enabled = status == Link.Status.Connected,
-                                modifier = Modifier.fillMaxWidth().height(56.dp),
-                            ) {
-                                Icon(Icons.Outlined.ContentPaste, null); Spacer(Modifier.width(8.dp)); Text("Send clipboard", maxLines = 1)
+                        // 24 icon + 8 gap + 24 + 24 padding (the button's own), plus a little room.
+                        val stacked = labelWidth + 88.dp > (maxWidth - 12.dp) / 2
+                        val files: @Composable (Modifier) -> Unit = { m ->
+                            Box(m) {
+                                FilledTonalButton(
+                                    onClick = { sendMenu = true },
+                                    enabled = status == Link.Status.Connected,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                                ) {
+                                    Icon(Icons.Outlined.UploadFile, null); Spacer(Modifier.width(8.dp)); Text("Send files")
+                                }
+                                SendMenu(sendMenu, onDismiss = { sendMenu = false },
+                                    onFiles = { pickFiles.launch(arrayOf("*/*")) }, onFolder = { pickFolder.launch(null) })
+                                FlyAway(flown, Icons.Outlined.InsertDriveFile, Modifier.align(Alignment.Center))
                             }
-                            SentChip(chip, Modifier.align(Alignment.TopCenter).offset(y = (-8).dp))
+                        }
+                        val clipboard: @Composable (Modifier) -> Unit = { m ->
+                            Box(m) {
+                                FilledTonalButton(
+                                    onClick = { sendClipboard() },
+                                    enabled = status == Link.Status.Connected,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                                ) {
+                                    Icon(Icons.Outlined.ContentPaste, null); Spacer(Modifier.width(8.dp)); Text("Send clipboard")
+                                }
+                                SentChip(chip, Modifier.align(Alignment.TopCenter).offset(y = (-8).dp))
+                            }
+                        }
+                        if (stacked) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            files(Modifier.fillMaxWidth()); clipboard(Modifier.fillMaxWidth())
+                        } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            files(Modifier.weight(1f)); clipboard(Modifier.weight(1f))
                         }
                     } }
                 }
