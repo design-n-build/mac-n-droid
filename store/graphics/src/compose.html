@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Store graphics</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Geist:wght@400..700&family=Geist+Mono:wght@500&display=block" rel="stylesheet">
 <!--
   Store graphics for Google Play, the Chrome Web Store, Edge Add-ons and Firefox Add-ons.
   Every screen inside the devices is a real render of the app (see store/graphics/README.md).
@@ -121,9 +121,33 @@
   .tag { display: inline-flex; align-items: center; gap: 10px; padding: 10px 18px 10px 12px; border-radius: 999px;
          background: rgba(255,255,255,.75); box-shadow: 0 0 0 1px rgba(13,164,87,.18), 0 8px 24px rgba(13,90,50,.12);
          font-weight: 600; color: var(--ink); backdrop-filter: blur(20px); }
+
+  /* Landing page theme (site/assets/site.css): white with a faint grey wash, near-black Geist, mono eyebrow with the
+     green (Android) and blue (Mac) dots, the black app tile. Used by the browser extension graphics. */
+  .canvas.site { --ink: #0b0b0c; --ink-2: #55555c; --droid: #1c9a55; --mac: #1a6dff;
+                 background: linear-gradient(180deg, #f4f4f5 0%, #ffffff 58%); color: var(--ink);
+                 font-family: "Geist", -apple-system, sans-serif; }
+  .site .h { font-weight: 600; letter-spacing: -0.05em; line-height: .98; }
+  .site .p { color: var(--ink-2); font-weight: 400; letter-spacing: -0.01em; line-height: 1.45; }
+  .site .eyebrow { display: inline-flex; align-items: center; gap: 10px; font: 500 14px/1 "Geist Mono", ui-monospace, monospace;
+                   letter-spacing: .02em; text-transform: uppercase; color: var(--ink-2); }
+  .site .duo { display: inline-flex; } .site .duo i { width: 8px; height: 8px; border-radius: 50%; background: var(--droid); display: block; }
+  .site .duo i + i { background: var(--mac); margin-left: -3px; box-shadow: 0 0 0 2px #fff; }
+  .site .brand2 { display: flex; align-items: center; font-weight: 600; letter-spacing: -0.03em; }
+  .site .mark { background: var(--ink); color: #fff; display: grid; place-items: center; flex: none; }
+  .site .chip { display: inline-flex; align-items: center; gap: 8px; padding: 9px 15px; border-radius: 999px; background: #fff;
+                box-shadow: 0 0 0 1px rgba(0,0,0,.07), 0 6px 18px rgba(0,0,0,.06); font: 500 15px/1 "Geist", sans-serif; color: var(--ink-2); }
+  .site .chip i { width: 7px; height: 7px; border-radius: 50%; display: block; }
+  .site .shadow-device { filter: drop-shadow(0 40px 60px rgba(0,0,0,.16)) drop-shadow(0 10px 18px rgba(0,0,0,.10)); }
+  .site .panel { position: absolute; border-radius: 28px; background: #f4f4f5; box-shadow: inset 0 0 0 1px rgba(0,0,0,.05); overflow: hidden; }
+  .wallpaper.mono { background:
+      radial-gradient(60% 60% at 75% 30%, rgba(26,109,255,.16) 0%, transparent 60%),
+      radial-gradient(60% 60% at 20% 85%, rgba(28,154,85,.10) 0%, transparent 60%),
+      linear-gradient(160deg, #f1f2f4, #dfe3e9 55%, #cdd3dc); }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mark" viewBox="118 96 360 360"><path fill="currentColor" d="M373.097 287.848C374.916 287.848 376.31 289.453 376.17 291.267C376.056 292.75 375.998 294.247 375.998 295.754C375.998 321.005 392.293 343.097 416.629 355.178C417.977 355.847 418.667 357.382 418.151 358.795C416.341 363.755 412.739 372.245 409.022 379.052C387.985 417.578 375.998 431.748 347.695 438.021C325.878 442.855 323.32 425.534 291.872 425.44C271.429 425.38 257.681 441.223 235.263 438.021C218.751 435.662 212.048 426.004 201.455 413.646C155.7 360.266 156.401 303.218 157.207 290.47C157.303 288.955 158.567 287.848 160.085 287.848H373.097ZM198.327 114.072C202.153 111.863 207.047 113.174 209.256 117L230.637 154.033C231.416 155.383 233.097 155.907 234.522 155.275C235.51 154.835 236.505 154.408 237.505 153.994C253.244 147.475 270.114 144.119 287.15 144.119C301.513 144.119 315.757 146.506 329.305 151.161C330.683 151.634 332.212 151.082 332.941 149.82L351.891 117C354.1 113.174 358.992 111.864 362.818 114.072C366.644 116.281 367.956 121.174 365.747 125L348.005 155.728C347.148 157.213 347.709 159.11 349.215 159.931C360.093 165.857 370.09 173.322 378.883 182.115C390.929 194.162 400.485 208.464 407.005 224.203C407.096 224.424 407.187 224.645 407.277 224.866C407.813 226.182 407.316 227.682 406.146 228.488C390.793 239.067 380.086 254.133 376.947 271.264C376.677 272.739 375.416 273.849 373.916 273.849H160.421C158.764 273.849 157.417 272.505 157.456 270.849C157.826 254.835 161.159 239.018 167.296 224.203C173.815 208.464 183.372 194.162 195.418 182.115C201.576 175.957 208.323 170.451 215.551 165.667C216.895 164.778 217.338 162.998 216.532 161.602L195.399 125C193.191 121.174 194.502 116.282 198.327 114.072ZM307.295 212.255C298.618 212.255 291.584 219.289 291.584 227.966C291.584 236.643 298.618 243.677 307.295 243.677C315.972 243.677 323.006 236.643 323.006 227.966C323.006 219.289 315.972 212.255 307.295 212.255ZM217.72 211.572C209.043 211.572 202.009 218.606 202.009 227.283C202.009 235.96 209.043 242.994 217.72 242.994C226.397 242.994 233.43 235.96 233.431 227.283C233.431 218.606 226.397 211.572 217.72 211.572Z"/><path fill="currentColor" d="M409.695 249.9C412.483 247.564 416.519 247.564 419.307 249.9C431.346 259.989 439.001 275.136 439.001 292.072C439.001 309.008 431.346 324.155 419.307 334.244C416.519 336.581 412.483 336.581 409.695 334.244C397.656 324.155 390.001 309.008 390.001 292.072C390.001 275.136 397.656 259.989 409.695 249.9Z"/></symbol></svg>
 <div id="root"></div>
 <script>
 const S = "shots/";
@@ -278,6 +302,19 @@ const head = (top, h1, p, size = 76, psize = 34, width = "") =>
   `<div class="head" style="top:${top}px;${width}"><h1 style="font-size:${size}px">${h1}</h1>${p ? `<p style="font-size:${psize}px">${p}</p>` : ""}</div>`;
 const glow = (x, y, r, c) => `<div class="glow" style="left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px;background:${c}"></div>`;
 
+
+// Landing page pieces for the extension graphics.
+const mark = (tile) => `<span class="mark" style="width:${tile}px;height:${tile}px;border-radius:${tile * 0.28}px"><svg style="width:${tile * 0.74}px;height:${tile * 0.74}px"><use href="#mark"/></svg></span>`;
+const brandSite = (size, tile, gap = 12) => `<div class="brand2" style="font-size:${size}px;gap:${gap}px">${mark(tile)}Mac n Droid</div>`;
+const eyebrow = (t, size = 14) => `<div class="eyebrow" style="font-size:${size}px"><span class="duo"><i></i><i></i></span>${t}</div>`;
+const chips = (items, size = 15) => `<div style="display:flex;gap:10px;justify-content:inherit">${items.map(([c, t]) =>
+  `<span class="chip" style="font-size:${size}px"><i style="background:${c}"></i>${t}</span>`).join("")}</div>`;
+const DROID = "#1c9a55", MAC = "#1a6dff", GREY = "#8a8a90";
+// Centred title block like the landing page hero: eyebrow, headline, one line under it.
+const heroHead = (top, eb, h1, p, size = 54, psize = 21) => `<div class="abs" style="left:0;right:0;top:${top}px;text-align:center">
+  ${eyebrow(eb)}<div class="h" style="font-size:${size}px;margin-top:18px">${h1}</div>
+  ${p ? `<div class="p" style="font-size:${psize}px;margin-top:14px">${p}</div>` : ""}</div>`;
+
 const scenes = {
   // ——— Google Play (1080 × 1920) ———
   "play-1-notifications": () => `
@@ -324,55 +361,58 @@ const scenes = {
     <div class="abs" style="left:846px;top:132px;${softShadow}">${phone("android-home.png", { target: 150 })}</div>`,
   "play-icon": () => `<img src="${ICON}logo_droid_greenbg.svg" style="width:512px;height:512px">`,
 
-  // ——— Chrome Web Store, Edge Add-ons, Firefox Add-ons (1280 × 800) ———
+  // ——— Chrome Web Store, Edge Add-ons, Firefox Add-ons (1280 × 800), in the landing page's style ———
   "ext-1-music": () => `
-    ${glow(640, 600, 460, "#bfeccf")}
-    ${head(52, "Control browser music and videos from your phone", "", 46)}
-    <div class="abs shadow-device" style="left:120px;top:160px">${laptop(browser(110, 70, 1290, 860, { tab: "Golden Hour · The Sunsets", fav: art, url: "music.example.com/golden-hour", content: musicPage() }), { target: 860 })}</div>
-    <div class="abs shadow-device" style="left:900px;top:250px">${phone(null, { target: 250, screenHTML: lockScreen() })}</div>`,
+    ${heroHead(54, "Browser extension", "Control browser music from your phone.", "YouTube, web players and podcasts, in your phone's media controls.")}
+    <div class="abs shadow-device" style="left:118px;top:262px">${laptop(browser(110, 70, 1290, 860, { tab: "Golden Hour · The Sunsets", fav: art, url: "music.example.com/golden-hour", content: musicPage() }), { target: 820, wall: "mono" })}</div>
+    <div class="abs shadow-device" style="left:900px;top:292px">${phone(null, { target: 212, screenHTML: lockScreen() })}</div>`,
   "ext-2-links": () => `
-    ${glow(640, 600, 460, "#bfeccf")}
-    ${head(52, "Open any page or link on your phone", "", 46)}
-    <div class="abs shadow-device" style="left:120px;top:160px">${laptop(browser(110, 70, 1290, 860, { tab: "A slow weekend at the lake", fav: "linear-gradient(#9fd9c0,#3d8f6a)", url: "journal.example.com/lake-weekend", content: articlePage })
+    ${heroHead(54, "Browser extension", "Open any page or link on your phone.", "Right-click a link, or click the toolbar button for the page you're on.")}
+    <div class="abs shadow-device" style="left:118px;top:262px">${laptop(browser(110, 70, 1290, 860, { tab: "A slow weekend at the lake", fav: "linear-gradient(#cfd6df,#7c8796)", url: "journal.example.com/lake-weekend", content: articlePage })
       + `<div class="menu" style="left:780px;top:640px;z-index:25"><div>Open Link in New Tab</div><div>Open Link in New Window</div><hr><div>Copy Link Address</div><hr>
-         <div class="on"><img src="${EXT}icon-16.png" style="width:16px;height:16px;border-radius:3px">Open Link on Your Phone</div><hr><div>Inspect</div></div>`, { target: 860 })}</div>
-    <div class="abs shadow-device" style="left:900px;top:250px">${phone(null, { target: 250, screenHTML: phoneBrowser() })}</div>`,
+         <div class="on"><img src="${EXT}icon-16.png" style="width:16px;height:16px;border-radius:3px">Open Link on Your Phone</div><hr><div>Inspect</div></div>`, { target: 820, wall: "mono" })}</div>
+    <div class="abs shadow-device" style="left:900px;top:292px">${phone(null, { target: 212, screenHTML: phoneBrowser() })}</div>`,
   "ext-3-popup": () => `
-    ${glow(640, 620, 460, "#bfeccf")}
-    <div class="abs" style="left:80px;top:250px;width:420px">
-      <div style="font-size:50px;font-weight:700;letter-spacing:-.025em;line-height:1.06">See what your phone can control</div>
-      <div style="font-size:22px;color:var(--ink-2);margin-top:18px;line-height:1.35">Click the toolbar button to check what's playing, or open the page on your phone.</div>
+    <div class="abs" style="left:80px;top:232px;width:440px">
+      ${eyebrow("Toolbar button")}
+      <div class="h" style="font-size:54px;margin-top:20px">See what your<br>phone can control.</div>
+      <div class="p" style="font-size:21px;margin-top:20px">Check what's playing, or send the page you're reading to your phone in one click.</div>
+      <div style="margin-top:28px">${chips([[DROID, "Phone connected"], [GREY, "No account"]])}</div>
     </div>
-    <div class="abs" style="left:560px;top:100px;width:660px;height:600px;border-radius:22px;overflow:hidden;box-shadow:0 30px 70px rgba(20,60,35,.25)">
-      <div class="wallpaper"></div>
-      ${browser(28, 28, 604, 620, { tab: "Golden Hour · The Sunsets", fav: art, url: "music.example.com/golden-hour", content: musicPage(false) })}
-      <div class="abs" style="left:262px;top:118px;width:${288 * 1.25}px;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 0 0 .6px rgba(0,0,0,.2),0 24px 50px rgba(0,0,0,.28)">
+    <div class="panel" style="left:560px;top:96px;width:660px;height:608px">
+      <div class="wallpaper mono"></div>
+      ${browser(30, 30, 600, 620, { tab: "Golden Hour · The Sunsets", fav: art, url: "music.example.com/golden-hour", content: musicPage(false) })}
+      <div class="abs" style="left:262px;top:120px;width:${288 * 1.25}px;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 0 0 .6px rgba(0,0,0,.2),0 24px 50px rgba(0,0,0,.24)">
         <img src="${S}ext-popup.png" style="width:100%"></div>
     </div>`,
   "ext-4-setup": () => `
-    ${glow(640, 620, 460, "#bfeccf")}
-    ${head(52, "Add it from the Mac n Droid app", "", 46)}
-    <div class="abs shadow-device" style="left:120px;top:150px">${laptop(macWindow("mac-overview.png", 256, 120)
-      + `<div style="position:absolute;inset:0;background:rgba(0,0,0,.12)"></div>`
-      + `<div class="win" style="left:476px;top:230px;width:560px;border-radius:22px;background:#fff"><img src="${S}mac-extension-sheet.png" style="width:560px"></div>`, { target: 1040 })}</div>`,
+    ${heroHead(54, "Set up in a minute", "Add it from the Mac n Droid app.", "Free, private and open source. It talks only to the app on your computer.")}
+    <div class="panel" style="left:150px;top:250px;width:980px;height:620px">
+      <div class="wallpaper mono"></div>
+      <div class="abs" style="left:0;top:0;width:${980 / 0.92}px;height:${620 / 0.92}px;transform:scale(.92);transform-origin:0 0">
+        ${macWindow("mac-overview.png", 50, 50, 1000)}
+        <div style="position:absolute;inset:0;background:rgba(0,0,0,.10)"></div>
+        <div class="win" style="left:250px;top:110px;width:560px;border-radius:22px;background:#fff"><img src="${S}mac-extension-sheet.png" style="width:560px"></div>
+      </div>
+    </div>`,
   "ext-promo-small": () => `
-    ${spiro(380, 250, 150, "rgba(245,241,236,.13)")}
-    <div class="abs" style="left:32px;top:34px">${brand(19, 34, 10)}</div>
-    <div class="abs display-h" style="left:32px;top:106px;width:380px;font-size:36px">Browser music,<br>on your phone</div>
-    <div class="abs sub" style="left:32px;top:200px;width:380px;font-size:16px">Play, pause and skip from your Android phone.</div>`,
+    <div class="abs" style="left:28px;top:28px">${brandSite(17, 28, 9)}</div>
+    <div class="abs h" style="left:28px;top:92px;width:250px;font-size:33px">Browser music,<br>on your phone.</div>
+    <div class="abs" style="left:28px;top:206px">${eyebrow("Free · Open source", 11)}</div>
+    <div class="abs shadow-device" style="left:292px;top:44px">${phone(null, { target: 128, screenHTML: lockScreen() })}</div>`,
   "ext-promo-marquee": () => `
-    ${spiro(1060, 300, 260, "rgba(245,241,236,.12)")}
-    <div class="abs" style="left:84px;top:132px;width:600px">
-      ${brand(26, 46, 14)}
-      <div class="display-h" style="font-size:58px;margin-top:34px">Your browser's music,<br>on your phone</div>
-      <div class="sub" style="font-size:23px;margin-top:24px">Play, pause and skip from your Android phone.<br>Open any page on it in one click.</div>
+    <div class="abs" style="left:96px;top:118px;width:560px">
+      ${brandSite(24, 40, 12)}
+      <div class="h" style="font-size:64px;margin-top:34px">Browser music,<br>on your phone.</div>
+      <div class="p" style="font-size:22px;margin-top:22px">Play, pause and skip from your Android phone.<br>Open any page on it in one click.</div>
+      <div style="margin-top:30px">${eyebrow("Free · Open source · No account", 14)}</div>
     </div>
-    <div class="abs" style="left:660px;top:92px;${darkShadow}">${laptop(browser(110, 70, 1290, 860, { tab: "Golden Hour · The Sunsets", fav: art, url: "music.example.com/golden-hour", content: musicPage() }), { target: 620, wall: "teal" })}</div>
-    <div class="abs" style="left:1150px;top:140px;${darkShadow}">${phone(null, { target: 180, screenHTML: lockScreen() })}</div>`,
+    <div class="abs shadow-device" style="left:700px;top:86px">${laptop(browser(110, 70, 1290, 860, { tab: "Golden Hour · The Sunsets", fav: art, url: "music.example.com/golden-hour", content: musicPage() }), { target: 600, wall: "mono" })}</div>
+    <div class="abs shadow-device" style="left:1160px;top:150px">${phone(null, { target: 170, screenHTML: lockScreen() })}</div>`,
 };
 
 const name = location.hash.slice(1) || "play-1-notifications";
-const cls = name === "play-6-dark" ? "dark" : name === "play-feature-graphic" ? "cream" : /promo/.test(name) ? "ink" : "";
+const cls = name === "play-6-dark" ? "dark" : name === "play-feature-graphic" ? "cream" : /^ext-/.test(name) ? "site" : "";
 document.getElementById("root").innerHTML = `<div class="canvas ${cls}">${scenes[name]()}</div>`;
 </script>
 </body>

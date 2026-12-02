@@ -16,43 +16,44 @@ Mac n Droid
 **Short description** (80 max)
 
 ```
-Your Android phone and your Mac, together: notifications, texts, files and more
+Your Android phone with your Mac or PC: notifications, texts, files and more
 ```
 
 **Full description** (4000 max)
 
 ```
-Mac n Droid connects your Android phone to your Mac, the way an iPhone works with a Mac. Free, open source, and private: your phone and your Mac talk directly over your own Wi-Fi, with no account, no cloud and no ads.
+Mac n Droid connects your Android phone to your Mac, the way an iPhone works with a Mac. It works with Windows PCs and Linux (beta) too. Free, open source, and private: your phone and your computer talk directly over your own Wi-Fi, with no account, no cloud and no ads.
 
-NOTIFICATIONS ON YOUR MAC
-See your phone's notifications on your Mac as they arrive, right in the MacBook notch or as regular banners. Reply to messages and dismiss notifications without picking up your phone. Verification codes can be copied for you automatically.
+NOTIFICATIONS ON YOUR MAC OR PC
+See your phone's notifications on your computer as they arrive: right in the MacBook notch on a Mac, or as regular notifications. Reply to messages and dismiss notifications without picking up your phone. Verification codes can be copied for you automatically.
 
 TEXT MESSAGES
-Read and reply to your text messages from the Mac. Start new conversations and search your contacts.
+Read and reply to your text messages from your Mac or PC. Start new conversations and search your contacts.
 
 CALLS
-See who's calling on your Mac and answer or decline from there.
+See who's calling on your computer and answer or decline from there.
 
 CLIPBOARD
 Copy on one device, paste on the other. The last 20 things you copied are kept on both, so you can copy them again. Passwords from password managers are never sent.
 
 FILES, PHOTOS AND LINKS
-Send files, photos and whole folders to your Mac from the app, the share sheet or a Quick Settings tile. On the Mac, drag files or folders onto the notch or use the Share menu to send them to your phone. Share a link with "Open on Mac" to open it in your Mac's browser, and send the page you're reading on the Mac to your phone.
+Send files, photos and whole folders to your computer from the app, the share sheet or a Quick Settings tile. On a Mac, drag files or folders onto the notch or use the Share menu to send them to your phone. Share a link with "Open on Mac" (or "Open on PC") to open it in your computer's browser, and send the page you're reading there to your phone.
 
 SCREENSHOTS
-Screenshots you take on your phone can appear on your Mac straight away.
+Screenshots you take on your phone can appear on your Mac or PC straight away.
 
 MUSIC
-Control music playing on your Mac from your phone's media controls, including Music, Spotify and, with the free browser extension, YouTube and other sites.
+Control music playing on your computer from your phone's media controls, including Music, Spotify and, with the free browser extension, YouTube and other sites. Move what's playing from one device to the other, at the same spot.
 
 SCREEN MIRRORING
-See your phone's screen in a window on your Mac. With the optional clipboard and controls setting, click, scroll and type to use your phone from the Mac.
+See your phone's screen in a window on your Mac or PC. With the optional clipboard and controls setting, click, scroll and type to use your phone from your computer.
 
 AND MORE
-• Phone battery on your Mac
-• Ring your phone from the Mac to find it
-• Live activities for timers, rides, deliveries and downloads next to the notch
-• An alert when you leave Wi-Fi range of your Mac, so you don't leave it behind
+• Phone battery on your computer
+• Ring your phone from your Mac or PC to find it
+• Live activities for timers, rides, deliveries and downloads, next to the notch on a Mac
+• An alert when you leave Wi-Fi range of your computer, so you don't leave your phone behind
+• A home-screen widget that changes with its size
 
 PRIVATE BY DESIGN
 • No account and no sign-in
@@ -62,12 +63,12 @@ PRIVATE BY DESIGN
 • Open source, so anyone can check
 
 YOU'LL NEED
-• The free Mac n Droid app on a Mac with macOS 14 or later, from the Mac n Droid website
-• Your phone and Mac on the same Wi-Fi network
+• The free Mac n Droid app on your computer, from the Mac n Droid website: Mac (macOS 14 or later), Windows 10 or 11, or Linux (beta)
+• Your phone and computer on the same Wi-Fi network
 
 Every feature is optional. Mac n Droid asks for each permission only when you turn on the feature that needs it, and explains why first.
 
-Mac n Droid isn't affiliated with Apple or Google. Mac is a trademark of Apple Inc.
+Mac n Droid isn't affiliated with Apple, Microsoft or Google. Mac is a trademark of Apple Inc. Windows is a trademark of Microsoft Corporation.
 ```
 
 **App category:** Tools · **Tags:** Productivity, Utilities, File transfer
@@ -95,7 +96,7 @@ The URL of `site/privacy.html` once the site is online, for example `https://<si
 Choose **All or some functionality is restricted**, then add these instructions:
 
 ```
-Mac n Droid is a companion app for a Mac. Most features need the free Mac n Droid Mac app (macOS 14 or later) on the same Wi-Fi network. No account or login is needed.
+Mac n Droid is a companion app for a computer. Most features need the free Mac n Droid app for Mac (macOS 14 or later), Windows 10 or 11, or Linux (beta) on the same Wi-Fi network. No account or login is needed.
 
 To test:
 1. Install Mac n Droid on a Mac from <site URL>.
@@ -133,8 +134,9 @@ Expected result: **Everyone / PEGI 3 / USK 0**, with "Users Interact".
 
 ## Target audience and content
 
-- **Target age groups:** 18 and over. This keeps Mac n Droid out of the Families program, which has
-  extra rules about SMS and accessibility.
+- **Target age groups:** 13–15, 16–17 and 18 and over. Nothing under 13: that would put Mac n Droid in
+  the Families program, which has extra rules about SMS and accessibility. Leave "Restrict users that
+  Google has determined to be minors" unticked (the Everyone rating lets anyone download it).
 - **Could the app unintentionally appeal to children?** No.
 
 ---
@@ -249,10 +251,20 @@ Used only for screen mirroring, which the user starts from their Mac. Android sh
 
 - **Video:** the ongoing notification while connected, and a mirroring session starting.
 
-### Photo and video permissions (READ_MEDIA_IMAGES)
+### Photo and video permissions (READ_MEDIA_IMAGES, READ_MEDIA_VIDEO)
+
+Each box takes at most 250 characters.
+
+**Read media images:**
 
 ```
-Mac n Droid can send each new screenshot to the user's Mac automatically, as soon as it's taken, without the user opening the app. This needs to notice new images in the background, which the system photo picker can't do. The app only reads screenshots taken after the feature is turned on, and sends them only to the user's own paired Mac.
+Users browse their whole photo library from their own paired Mac, and new screenshots are sent to the Mac as they're taken. Both run from the Mac without the user picking items on the phone, which a picker can't do. Photos go only to the user's Mac.
+```
+
+**Read media video:**
+
+```
+The Mac's Photos view shows the user's videos alongside their photos, so they can browse and copy them from their own paired Mac. This runs from the Mac without picking items on the phone, which a picker can't do. Videos go only to the user's Mac.
 ```
 
 > **Risk:** Google allows broad photo access only when it's central to the app. This may be rejected. If

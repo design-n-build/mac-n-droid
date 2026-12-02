@@ -10,10 +10,10 @@ The same text works for Microsoft Edge Add-ons (Partner Center) and Firefox Add-
 Make the three zips (GitHub also attaches them to each release):
 
 ```
-tools/package-extension.sh 0.14.2
-# → release/MacNDroid-extension-chrome-0.14.2.zip   (Chrome Web Store)
-#   release/MacNDroid-extension-edge-0.14.2.zip     (Edge Add-ons)
-#   release/MacNDroid-extension-firefox-0.14.2.zip  (Firefox Add-ons)
+tools/package-extension.sh 0.14.0
+# → release/MacNDroid-extension-chrome-0.14.0.zip   (Chrome Web Store)
+#   release/MacNDroid-extension-edge-0.14.0.zip     (Edge Add-ons)
+#   release/MacNDroid-extension-firefox-0.14.0.zip  (Firefox Add-ons)
 ```
 
 ---
@@ -31,10 +31,10 @@ Control music and videos playing in your browser from your Android phone, and op
 **Description**
 
 ```
-Mac n Droid connects your Android phone to your Mac. This extension brings your browser into it.
+Mac n Droid connects your Android phone to your computer. This extension brings your browser into it.
 
 CONTROL BROWSER MUSIC AND VIDEOS FROM YOUR PHONE
-YouTube, web music players, podcasts and other sites appear in your phone's media controls, with the title and artwork. Pause, play and skip from your phone or lock screen, without walking back to your Mac.
+YouTube, web music players, podcasts and other sites appear in your phone's media controls, with the title and artwork. Pause, play and skip from your phone or lock screen, without walking back to your computer.
 
 OPEN THE PAGE YOU'RE READING ON YOUR PHONE
 Click the Mac n Droid button and the page opens on your phone, so you can keep reading on the go.
@@ -43,14 +43,18 @@ OPEN ANY LINK ON YOUR PHONE
 Right-click a link and choose Open Link on Your Phone.
 
 PRIVATE
-The extension talks only to the Mac n Droid app on the same Mac, which passes things to your phone over your own Wi-Fi, encrypted. It doesn't track what you browse, collect any data or send anything to the internet. It's free and open source.
+The extension talks only to the Mac n Droid app on the same computer, which passes things to your phone over your own Wi-Fi, encrypted. It doesn't track what you browse, collect any data or send anything to the internet. It's free and open source.
 
 YOU'LL NEED
-• The free Mac n Droid app for Mac (macOS 14 or later)
-• The Mac n Droid app on your Android phone, paired with your Mac
+• The free Mac n Droid app on your computer: Mac (macOS 14 or later), Windows, or Linux (beta)
+• The Mac n Droid app on your Android phone, paired with your computer
 
 Mac n Droid isn't affiliated with Apple or Google.
 ```
+
+> **Don't list browser names** (Chrome, Edge, Brave, Arc, …) in the description. The Chrome Web Store rejected
+> 0.14.2 on 2026-11-20 for "excessive keywords" (Spam and placement, ref. Yellow Argon) because of the line
+> "Works in Chrome, Edge, Brave, Arc, Vivaldi, Opera and other Chrome-based browsers."
 
 **Publisher name:** Design n Build Studio · **Support email:** help.macndroid@gmail.com
 
