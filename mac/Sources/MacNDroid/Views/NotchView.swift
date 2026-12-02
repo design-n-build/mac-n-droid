@@ -247,6 +247,7 @@ final class NotchController {
     }
 
     func show(_ n: PhoneNotification, icon: NSImage?) {
+        resetIfOrphaned()
         let callPanel = n.isCall && Prefs.bool(Prefs.callPanel)
         guard callPanel || NotchStyle.isOn else { return }
         if !n.isCall, model.expanded, let cur = current {
@@ -295,6 +296,7 @@ final class NotchController {
 
     /// A short status pill, e.g. "Image copied from phone".
     func flash(symbol: String, text: String) {
+        resetIfOrphaned()
         if model.expanded, model.hovering || model.replying || current?.isCall == true { return }
         present { m in
             m.style = .small
@@ -310,6 +312,7 @@ final class NotchController {
     /// Returns false when something more important is on screen (a call, or you're replying).
     @discardableResult
     func showReceived(_ urls: [URL], from phone: String) -> Bool {
+        resetIfOrphaned()
         guard !urls.isEmpty else { return true }
         if model.expanded, model.replying || current?.isCall == true { return false }
         present { m in
@@ -395,7 +398,7 @@ final class NotchController {
         hideWork?.cancel()
         pendingWork?.cancel()
         pending = nil
-        guard host.isVisible else { return }
+        guard host.isVisible else { resetIfOrphaned(); return }
         generation += 1
         let gen = generation
         let live = LiveBarController.shared
@@ -416,7 +419,22 @@ final class NotchController {
         }
     }
 
+    /// macOS can take the panel off screen without us (display sleep, a screen or desktop change). Then the
+    /// notch still thinks it's open: new notifications only update the hidden panel and the live bar stays
+    /// suspended, so nothing shows until the app restarts. Start from closed again.
+    private func resetIfOrphaned() {
+        guard !host.isVisible, model.expanded || model.content != nil else { return }
+        generation += 1
+        model.expanded = false
+        model.hovering = false
+        model.replying = false
+        model.content = nil
+        model.page = nil
+        LiveBarController.shared.setSuspended(false)
+    }
+
     private func present(_ update: @escaping (NotchModel) -> Void) {
+        resetIfOrphaned()
         generation += 1
         let gen = generation
         let g = NotchGeometry.current()
