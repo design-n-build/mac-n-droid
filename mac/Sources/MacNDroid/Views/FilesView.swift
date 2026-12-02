@@ -95,6 +95,7 @@ struct DropZone: View {
 struct TransferRow: View {
     let transfer: Transfer
     let onPreview: () -> Void
+    @EnvironmentObject private var state: AppState
 
     private var canOpen: Bool { transfer.state == .done && transfer.localURL != nil }
 
@@ -116,11 +117,32 @@ struct TransferRow: View {
                         .font(.caption).foregroundStyle(.secondary)
                 case .done:
                     Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                case .paused:
+                    ProgressView(value: transfer.progress).progressViewStyle(.linear).tint(.secondary)
+                    Text(transfer.byUser
+                         ? "Paused · \(transfer.bytes.fileSize) of \(transfer.size.fileSize)"
+                         : "Paused · continues when \(transfer.peer) reconnects")
+                        .font(.caption).foregroundStyle(.secondary)
                 case .failed:
-                    Text("Transfer failed").font(.caption).foregroundStyle(.red)
+                    Text(transfer.note ?? "Transfer failed").font(.caption).foregroundStyle(.red)
+                case .stopped:
+                    Text("Stopped").font(.caption).foregroundStyle(.secondary)
                 }
             }
             Spacer()
+            if state.canControlTransfers, transfer.state == .active || (transfer.state == .paused && transfer.byUser) {
+                let paused = transfer.state == .paused
+                Button {
+                    paused ? state.resumeTransfer(transfer.id) : state.pauseTransfer(transfer.id)
+                } label: {
+                    Image(systemName: paused ? "play.fill" : "pause.fill").frame(width: 14)
+                }
+                .help(paused ? "Resume" : "Pause")
+                Button { state.stopTransfer(transfer.id) } label: {
+                    Image(systemName: "xmark").frame(width: 14)
+                }
+                .help("Stop")
+            }
             if canOpen, let url = transfer.localURL {
                 Button("Open") { NSWorkspace.shared.open(url) }
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }

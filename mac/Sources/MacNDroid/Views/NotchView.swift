@@ -247,6 +247,7 @@ final class NotchController {
     }
 
     func show(_ n: PhoneNotification, icon: NSImage?) {
+        resetIfOrphaned()
         let callPanel = n.isCall && Prefs.bool(Prefs.callPanel)
         guard callPanel || NotchStyle.isOn else { return }
         if !n.isCall, model.expanded, let cur = current {
@@ -295,6 +296,7 @@ final class NotchController {
 
     /// A short status pill, e.g. "Image copied from phone".
     func flash(symbol: String, text: String) {
+        resetIfOrphaned()
         if model.expanded, model.hovering || model.replying || current?.isCall == true { return }
         present { m in
             m.style = .small
@@ -310,6 +312,7 @@ final class NotchController {
     /// Returns false when something more important is on screen (a call, or you're replying).
     @discardableResult
     func showReceived(_ urls: [URL], from phone: String) -> Bool {
+        resetIfOrphaned()
         guard !urls.isEmpty else { return true }
         if model.expanded, model.replying || current?.isCall == true { return false }
         present { m in
@@ -395,7 +398,7 @@ final class NotchController {
         hideWork?.cancel()
         pendingWork?.cancel()
         pending = nil
-        guard host.isVisible else { return }
+        guard host.isVisible else { resetIfOrphaned(); return }
         generation += 1
         let gen = generation
         let live = LiveBarController.shared
@@ -416,7 +419,22 @@ final class NotchController {
         }
     }
 
+    /// macOS can take the panel off screen without us (display sleep, a screen or desktop change). Then the
+    /// notch still thinks it's open: new notifications only update the hidden panel and the live bar stays
+    /// suspended, so nothing shows until the app restarts. Start from closed again.
+    private func resetIfOrphaned() {
+        guard !host.isVisible, model.expanded || model.content != nil else { return }
+        generation += 1
+        model.expanded = false
+        model.hovering = false
+        model.replying = false
+        model.content = nil
+        model.page = nil
+        LiveBarController.shared.setSuspended(false)
+    }
+
     private func present(_ update: @escaping (NotchModel) -> Void) {
+        resetIfOrphaned()
         generation += 1
         let gen = generation
         let g = NotchGeometry.current()
@@ -543,7 +561,6 @@ struct NotchView: View {
             ZStack(alignment: .top) {
                 NotchShape(topRadius: radii.top, bottomRadius: radii.bottom)
                     .fill(Color.black)
-                    .shadow(color: .black.opacity(model.expanded && !isSmall ? 0.35 : 0), radius: 14, y: 6)
                 if model.expanded, let content = model.content {
                     ZStack(alignment: .top) {
                         // Swapping one notification for another crossfades with a short slide, in
@@ -556,10 +573,17 @@ struct NotchView: View {
                             insertion: .opacity.combined(with: .offset(y: 8 * model.direction)),
                             removal: .opacity.combined(with: .offset(y: -6 * model.direction))))
                     }
-                    .transition(.opacity.animation(.easeOut(duration: 0.18).delay(0.08)))
+                    // Laid out at the full size, so text doesn't rewrap while the shape grows or shrinks.
+                    .frame(width: model.expandedSize.width, height: model.expandedSize.height, alignment: .top)
+                    .transition(.asymmetric(
+                        insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.08)),
+                        removal: .opacity.animation(.easeIn(duration: 0.12))))
                 }
             }
-            .frame(width: size.width, height: size.height)
+            .frame(width: size.width, height: size.height, alignment: .top)
+            // Nothing shows outside the black shape, also while it grows out of / shrinks into the notch.
+            .clipShape(NotchShape(topRadius: radii.top, bottomRadius: radii.bottom))
+            .shadow(color: .black.opacity(model.expanded && !isSmall ? 0.35 : 0), radius: 14, y: 6)
             .contentShape(NotchShape(topRadius: radii.top, bottomRadius: radii.bottom))
             .contextMenu {
                 Button("Close") { model.onClose() }
@@ -900,6 +924,10 @@ final class LiveBarController {
         host.hitSize = { [weak self] in self?.model.hitSize ?? .zero }
         host.hitOffsetX = { [weak self] in self?.model.hitOffsetX ?? 0 }
         model.onCommand = { [weak self] cmd in self?.state?.mediaCommand(cmd, id: self?.model.media?.id) }
+        model.onPlayHere = { [weak self] np in
+            withAnimation(smooth) { self?.model.expanded = false }
+            self?.state?.playOnMac(np)
+        }
         model.onVolume = { [weak self] v in self?.state?.setPhoneVolume(v) }
         model.onMute = { [weak self] in self?.state?.togglePhoneMute() }
         model.onSelectPlayer = { [weak self] id in
@@ -933,6 +961,11 @@ final class LiveBarController {
         }
         if let sel = selectedPlayer, !state.players.contains(where: { $0.id == sel }) { selectedPlayer = nil }
         var media = selectedPlayer.flatMap { id in state.players.first { $0.id == id } } ?? state.nowPlaying
+        // Moved to this Mac: don't keep showing it paused here (it comes back if it plays on the phone again).
+        if let np = media, np.id == state.handedOffPlayer {
+            // (Still playing for a moment, until the phone's pause arrives.)
+            if np.playing, Date().timeIntervalSince(state.handedOffAt) > 4 { state.handedOffPlayer = nil } else { media = nil }
+        }
         if let np = media {
             if np.playing {
                 pausedSince = nil
@@ -1002,6 +1035,7 @@ final class LiveBarModel: ObservableObject {
     @Published var volume: Int?
     var onSelectPlayer: (String) -> Void = { _ in }
     var onCommand: (String) -> Void = { _ in }
+    var onPlayHere: (NowPlaying) -> Void = { _ in }
     var onVolume: (Int) -> Void = { _ in }
     var onMute: () -> Void = {}
     var geometry = NotchGeometry.current()
@@ -1086,7 +1120,8 @@ struct LiveBarView: View {
                         }
                     }
                 }
-                .frame(width: size.width, height: size.height)
+                .frame(width: size.width, height: size.height, alignment: .top)
+                .clipShape(NotchShape(topRadius: radii.0, bottomRadius: radii.1))
                 .contentShape(Rectangle())
                 .onTapGesture { withAnimation(smooth) { model.expanded.toggle() } }
                 Spacer(minLength: 0)
@@ -1202,6 +1237,8 @@ struct LiveBarView: View {
                     MediaButton(symbol: "backward.fill") { model.onCommand("prev") }.disabled(!m.canPrev)
                     MediaButton(symbol: m.playing ? "pause.fill" : "play.fill") { model.onCommand("toggle") }
                     MediaButton(symbol: "forward.fill") { model.onCommand("next") }.disabled(!m.canNext)
+                    MediaButton(symbol: "laptopcomputer") { model.onPlayHere(m) }
+                        .help("Play on This Mac")
                 }
             }
         }

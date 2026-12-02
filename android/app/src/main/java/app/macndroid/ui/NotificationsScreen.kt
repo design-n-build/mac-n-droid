@@ -113,6 +113,7 @@ fun NotificationsScreen() {
                             if (mirror) "New notifications appear on ${Computer.your} as they arrive" else "Notifications stay on this phone only",
                             mirror) { on ->
                             Prefs.setMirrorNotifications(on)
+                            Widgets.refresh(ctx)
                             if (on) NotificationMirror.instance?.syncAll()
                         }
                         if (!hasAccess) {

@@ -44,6 +44,10 @@ final class AppState: ObservableObject {
     /// The phone's media volume, 0…100 (nil until the phone reports it; older phones don't).
     @Published private(set) var phoneVolume: Int?
     var nowPlaying: NowPlaying? { players.first }
+    /// The phone player whose music just moved to this Mac: while it stays paused, the notch doesn't keep
+    /// showing it.
+    var handedOffPlayer: String? { didSet { handedOffAt = Date() } }
+    var handedOffAt = Date.distantPast
     var mediaArt: NSImage? { nowPlaying.flatMap { playerArt[$0.id] } }
 
     @Published private(set) var clipHistory: [ClipItem] = []
@@ -70,6 +74,8 @@ final class AppState: ObservableObject {
     private let macMedia = MacMediaMonitor()
     let browserBridge = BrowserBridge()
     private var phoneWantsMacMedia = false
+    /// What's playing (or paused) on this Mac: Play on Phone in the menu bar.
+    @Published private(set) var macTrack: MacMediaMonitor.Track?
     private var macMediaArt: (track: String, jpeg: Data)?
 
     @Published private(set) var knownApps: [String: KnownApp] = AppState.loadKnownApps()
@@ -99,7 +105,32 @@ final class AppState: ObservableObject {
     /// `folder`: the name of a folder that arrives zipped and is unpacked when complete.
     private var incoming: [String: (handle: FileHandle, url: URL, isClip: Bool, folder: String?)] = [:]
     private let fileQueue = DispatchQueue(label: "app.macndroid.files")
+    /// The size announced for each file being received (on `fileQueue`).
+    private var incomingSize: [String: Int64] = [:]
+    /// Sends cut off by a dropped connection, by id: sent again with the same id when the phone is back, and
+    /// the phone continues where it stopped (on `fileQueue`).
+    private var pausedOut: [String: Outgoing] = [:]
+    /// Receives cut off by a dropped connection: the part already here, kept to continue it (on `fileQueue`).
+    private var pausedIn: [String: (url: URL, size: Int64, folder: String?)] = [:]
+    private let fileReplies = FileReplies()
+
+    private struct Outgoing {
+        let url: URL
+        let size: Int64
+        let sendName: String?
+        let folder: Bool
+        let label: String?
+        /// A temporary zip of a folder: removed once it's through.
+        let temp: Bool
+        /// Paused with the Pause button: waits for Resume, not for the phone to reconnect.
+        var byUser = false
+    }
+    /// Pause / Stop pressed for a send in progress (checked between pieces, from any queue).
+    private let sendStops = LockedStops()
     private var pingTimer: Timer?
+    private var pingTick = 0
+    /// When the phone last sent anything (any thread).
+    private let lastHeard = LockedDate()
     private var started = false
 
     // MARK: Lifecycle
@@ -131,7 +162,10 @@ final class AppState: ObservableObject {
             guard let self, self.isConnected else { return }
             self.sendBrowserTab()
         }
-        macMedia.onChange = { [weak self] _ in self?.pushMacMedia(art: false) }
+        macMedia.onChange = { [weak self] t in
+            self?.macTrack = t
+            self?.pushMacMedia(art: false)
+        }
         SystemVolume.shared.onChange = { [weak self] in self?.pushMacVolume() }
         macMedia.onArt = { [weak self] jpeg in
             guard let self, let id = self.macMedia.current?.id else { return }
@@ -163,9 +197,16 @@ final class AppState: ObservableObject {
         server.onNewConnection = { [weak self] pc in self?.wire(pc) }
         server.start()
 
-        pingTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
-            self?.active?.send(["t": "ping"])
-            self?.refreshAddresses()
+        pingTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            self.pingTick += 1
+            if self.pingTick % 2 == 0 {
+                self.active?.send(["t": "ping"])
+                self.refreshAddresses()
+            }
+            // Phones ping every 20 s. Nothing for 45 s: the phone left the Wi-Fi (its Wi-Fi was turned off, it went
+            // out of range…). Close the connection, so it shows as away instead of still connected.
+            if let conn = self.active, Date().timeIntervalSince(self.lastHeard.value) > 45 { conn.cancel() }
         }
         leftBehind.isConnected = { [weak self] in self?.isConnected ?? false }
         leftBehind.phoneName = { [weak self] in self?.phone?.name ?? self?.lastPhoneName ?? "your phone" }
@@ -201,14 +242,54 @@ final class AppState: ObservableObject {
         pairingURI = identity.pairingURI(port: port, hosts: ips, name: Net.computerName)
     }
 
-    func resetPairing() {
+    /// Forget the paired phone: a new pairing code, everything this Mac kept from that phone removed, and the
+    /// full-screen pairing step again. `tellPhone` is false when the phone itself asked to unpair.
+    func forgetPhone(tellPhone: Bool = true) {
         if let p = pendingApproval { resolveApproval(p.id, allow: false) }
+        if let old = active {
+            // Newer phones say "Not paired with this Mac anymore"; older ones find their key no longer works.
+            if tellPhone, phone?.hasV0145 == true { old.send(["t": "unpaired", "reason": "forgotten"]) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { old.cancel() }
+        }
         identity = Identity.reset()
         server.identity = identity
-        active?.cancel()
         UserDefaults.standard.removeObject(forKey: Prefs.lastPhoneName)
+        UserDefaults.standard.set(false, forKey: "pairLater")   // straight to the pairing screen
         lastPhoneName = nil
+        lastError = nil
+        phone = nil
+        forgetPhoneData()
         refreshAddresses(force: true)
+    }
+
+    /// Everything kept from the paired phone: clipboard history, files, notifications and the apps that sent
+    /// them (with their on/off choices), texts and photos. Used when a different phone pairs, or this one is
+    /// forgotten, so a new phone never sees the old one's things.
+    private func forgetPhoneData() {
+        clipStore.clear()
+        clipHistory = []
+        transfers.removeAll { $0.state == .done || $0.state == .failed }
+        notifications.removeAll()
+        notifier.removeAllPhoneNotifications()
+        NotchController.shared.hide()
+        knownApps = [:]
+        mutedApps = []
+        icons = [:]
+        UserDefaults.standard.removeObject(forKey: Prefs.knownApps)
+        UserDefaults.standard.removeObject(forKey: Prefs.mutedApps)
+        try? FileManager.default.removeItem(at: Self.iconDir)
+        smsThreads = []
+        smsMessages = [:]
+        smsState = .unknown
+        contactResults = []
+        openSmsThread = nil
+        gallery.forgetPhone()
+        fileQueue.async {
+            for p in self.pausedIn.values { try? FileManager.default.removeItem(at: p.url) }
+            for o in self.pausedOut.values where o.temp { try? FileManager.default.removeItem(at: o.url) }
+            self.pausedIn.removeAll()
+            self.pausedOut.removeAll()
+        }
     }
 
     // MARK: Connection
@@ -224,13 +305,26 @@ final class AppState: ObservableObject {
             DispatchQueue.main.async {
                 guard let self, let pc else { return }
                 if let old = self.active, old.id != pc.id { old.cancel() }
+                self.lastHeard.set(Date())
                 self.active = pc
                 self.phoneConnected(msg)
             }
         }
         pc.onMessage = { [weak self] msg in
+            self?.lastHeard.set(Date())
             if let t = msg["t"] as? String, t == "mirror_cfg" || t == "mirror_frame" {
                 self?.mirrorQueue.async { self?.handleMirrorMessage(t, msg) }
+                return
+            }
+            if let t = msg["t"] as? String, t == "file_pause" || t == "file_resume" || t == "file_cancel",
+               let raw = msg["id"] as? String, let id = Self.safeID(raw) {
+                // Not on the file queue: it may be busy sending the very file this is about.
+                DispatchQueue.main.async { self?.transferControl(t, id: id, fromPhone: true) }
+                return
+            }
+            if let t = msg["t"] as? String, t == "file_ready" || t == "file_refuse" {
+                // Answers to our own file_start: the file queue is busy sending and waits for them.
+                self?.fileReplies.deliver(msg)
                 return
             }
             if let t = msg["t"] as? String, t.hasPrefix("file_") {
@@ -288,6 +382,9 @@ final class AppState: ObservableObject {
     }
 
     private func pairPhone(_ pc: PhoneConnection, device: Message, name: String) {
+        // A different phone than before (allowed in its place, or after the old one was forgotten without
+        // this Mac running): start clean.
+        if let old = identity.phone, old.id != pc.phoneId { forgetPhoneData() }
         if pc.isLegacy {
             // An older app keeps using the invite key, so it can't be replaced until that phone updates.
             saveIdentity { $0.phone = PairedPhone(id: pc.phoneId, name: name, key: nil, confirmed: true) }
@@ -336,8 +433,9 @@ final class AppState: ObservableObject {
         guard pendingApproval?.id == id else { return }
         let alert = NSAlert()
         alert.messageText = "Allow “\(name)” to connect?"
-        alert.informativeText = "It scanned this Mac's pairing code. If you allow it, it replaces \(paired), which will be "
-            + "disconnected. Only allow a phone that's yours."
+        alert.informativeText = "It scanned this Mac's pairing code. If you allow it, it replaces \(paired): \(paired) is "
+            + "disconnected, and its notifications, clipboard history and files are removed from this Mac. Only allow a "
+            + "phone that's yours."
         alert.alertStyle = .warning
         // Not modal: the paired phone can answer first, and then this closes by itself.
         let answer = ApprovalButtons { [weak self] allow in
@@ -397,7 +495,9 @@ final class AppState: ObservableObject {
         let info = PhoneInfo(
             name: msg["name"] as? String ?? "Android phone",
             model: msg["model"] as? String ?? "",
-            os: msg["os"] as? String ?? "")
+            os: msg["os"] as? String ?? "",
+            app: msg["app"] as? Int ?? 0,
+            caps: Set(msg["caps"] as? [String] ?? []))
         phone = info
         if lastPhoneName == nil { justPaired = true }
         lastPhoneName = info.name
@@ -411,6 +511,7 @@ final class AppState: ObservableObject {
         if smsState != .unknown { refreshSms() }
         gallery.send = { [weak self] in self?.active?.send($0) }
         gallery.phoneConnected()
+        if info.caps.contains(Caps.files2) { resumeTransfers() }
     }
 
     private func phoneDisconnected() {
@@ -434,16 +535,29 @@ final class AppState: ObservableObject {
         if mirror != .idle { mirror = .stopped }
         mirrorQueue.async { self.mirrorRenderer.reset() }
         LiveBarController.shared.update()
+        // A phone that can continue transfers: keep what arrived so far, and send the rest when it's back. A send
+        // still waiting for the phone's answer is told the connection dropped.
+        let resumable = phone?.caps.contains(Caps.files2) == true
+        fileReplies.dropAll()
         fileQueue.async {
             let partial = self.incoming
             self.incoming.removeAll()
-            self.galleryIncoming.removeAll()
-            for (_, file) in partial {
+            var kept = Set<String>()
+            for (id, file) in partial {
                 try? file.handle.close()
-                try? FileManager.default.removeItem(at: file.url)
+                if resumable, !file.isClip, self.galleryIncoming[id] == nil, let size = self.incomingSize[id], size > 0 {
+                    self.pausedIn[id] = (file.url, size, file.folder)
+                    kept.insert(id)
+                } else {
+                    try? FileManager.default.removeItem(at: file.url)
+                }
             }
+            self.galleryIncoming.removeAll()
+            self.incomingSize.removeAll()
             DispatchQueue.main.async {
-                for id in partial.keys { self.updateTransfer(id) { $0.state = .failed } }
+                for id in partial.keys { self.updateTransfer(id) { $0.state = kept.contains(id) ? .paused : .failed } }
+                // Sends end by themselves (paused or failed) as their next piece can't go out.
+                guard !resumable else { return }
                 for t in self.transfers where t.state == .active && t.direction == .toPhone {
                     self.updateTransfer(t.id) { $0.state = .failed }
                 }
@@ -456,6 +570,14 @@ final class AppState: ObservableObject {
     private func handle(_ msg: Message) {
         guard let t = msg["t"] as? String else { return }
         switch t {
+        case "unpair":
+            // Unpaired on the phone: forget it here too, and show the pairing code.
+            forgetPhone(tellPhone: false)
+        case "play_on_phone":
+            playOnPhone()
+        case "play_on_computer":
+            let id = msg["id"] as? String
+            if let np = players.first(where: { $0.id == id }) ?? nowPlaying { playOnMac(np) }
         case "paused":
             sharingPaused = msg["on"] as? Bool ?? false
             let until = (msg["until"] as? NSNumber)?.doubleValue ?? 0
@@ -503,6 +625,11 @@ final class AppState: ObservableObject {
             if let id = msg["id"] as? String { removePlayer(id); LiveBarController.shared.update() }
         case "open_url":
             if let s = msg["url"] as? String, let url = URL(string: s), Handoff.isWebLink(url) {
+                macMedia.expectPlay(url)
+                if let np = players.first(where: { MediaHandoff.samePlayerSite(np: $0, url) }) {
+                    handedOffPlayer = np.id
+                    LiveBarController.shared.update()
+                }
                 NSWorkspace.shared.open(url)
                 if NotchStyle.isOn {
                     NotchController.shared.flash(symbol: "safari.fill", text: "Opened \(url.host ?? "link") from \(phone?.name ?? "phone")")
@@ -969,9 +1096,79 @@ final class AppState: ObservableObject {
 
     func sendLink(_ url: URL) {
         guard Handoff.isWebLink(url), let conn = active else { return }
-        conn.send(["t": "open_url", "url": url.absoluteString])
+        // The page that's playing here: carry on from the same spot on the phone, and stop it here, so it
+        // doesn't play on both.
+        var link = url
+        if let t = macMedia.current, t.playing {
+            if let s = t.url, let playing = URL(string: s) {
+                if MediaHandoff.samePage(playing, url) {
+                    link = MediaHandoff.withTime(url, t.position)
+                    macMedia.command("pause")
+                }
+            } else if t.isBrowser, Self.sameSite(url, site: t.app) {
+                // An older browser extension doesn't say which page is playing: a page from the same site
+                // (the YouTube tab you're sending) is almost always it.
+                link = MediaHandoff.withTime(url, t.position)
+                macMedia.command("pause")
+            }
+        }
+        conn.send(["t": "open_url", "url": link.absoluteString])
         if NotchStyle.isOn {
             NotchController.shared.flash(symbol: "arrow.up.forward.app.fill", text: "Opening \(url.host ?? "link") on \(phone?.name ?? "phone")")
+        }
+    }
+
+
+    /// Play on Phone: the phone opens the same thing, and it stops here.
+    func playOnPhone() {
+        guard let t = macMedia.current, active != nil else { return }
+        // A browser tab whose extension doesn't report its address yet (before 0.14.5): the tab in front is
+        // usually the one playing; use its page if it's on the same site, so the video plays instead of a search.
+        if t.isBrowser, t.url == nil {
+            Handoff.currentTab { [weak self] result in
+                guard let self, let current = self.macMedia.current, current.id == t.id else { return }
+                if case .url(let page) = result, Self.sameSite(page, site: t.app) {
+                    self.handOffToPhone(current, url: MediaHandoff.withTime(page, current.position))
+                } else if let url = MediaHandoff.phoneURL(for: current) {
+                    self.handOffToPhone(current, url: url)
+                }
+            }
+            return
+        }
+        guard let url = MediaHandoff.phoneURL(for: t) else { return }
+        handOffToPhone(t, url: url)
+    }
+
+    private func handOffToPhone(_ t: MacMediaMonitor.Track, url: URL) {
+        guard let conn = active else { return }
+        conn.send(["t": "open_url", "url": url.absoluteString])
+        if t.playing { macMedia.command("pause") }
+        if NotchStyle.isOn {
+            NotchController.shared.flash(symbol: "iphone.and.arrow.forward", text: "Playing on \(phone?.name ?? "phone")")
+        }
+    }
+
+    /// The page in the browser's front tab belongs to the site that's playing ("YouTube", "YouTube Music", "Spotify"…).
+    private static func sameSite(_ page: URL, site: String) -> Bool {
+        let host = page.host?.lowercased() ?? ""
+        let s = site.lowercased()
+        if s.contains("youtube music") { return host == "music.youtube.com" }
+        if s.contains("youtube") { return host.hasSuffix("youtube.com") || host == "youtu.be" }
+        let word = s.split(separator: " ").first.map(String.init) ?? s
+        return !word.isEmpty && host.contains(word)
+    }
+
+    /// Play on Mac: open what the phone is playing here, and pause it on the phone.
+    func playOnMac(_ np: NowPlaying) {
+        if np.playing { mediaCommand("pause", id: np.id) }
+        handedOffPlayer = np.id
+        LiveBarController.shared.update()
+        // Android doesn't say which YouTube video is playing: find it (the top result for its title and channel)
+        // and open that video at the same spot, instead of a search page.
+        MediaHandoff.resolveMacURL(for: np) { [weak self] url in
+            guard let url else { return }
+            self?.macMedia.expectPlay(url)
+            NSWorkspace.shared.open(url)
         }
     }
 
@@ -1095,9 +1292,31 @@ final class AppState: ObservableObject {
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
             transfers.insert(Transfer(id: id, name: url.lastPathComponent, size: size, direction: .toPhone,
                                       localURL: url, peer: peer), at: 0)
-            fileQueue.async { self.stream(url, id: id, size: size, over: conn) }
+            let ask = phone?.caps.contains(Caps.files2) == true
+            fileQueue.async { self.stream(url, id: id, size: size, over: conn, ask: ask) }
         }
     }
+
+    /// The phone is back: send what was cut off, with the same ids, so it continues where it stopped.
+    private func resumeTransfers() {
+        guard let conn = active else { return }
+        fileQueue.async {
+            let list = self.pausedOut.filter { !$0.value.byUser }
+            for id in list.keys { self.pausedOut[id] = nil }
+            for (id, o) in list {
+                DispatchQueue.main.async { self.updateTransfer(id) { $0.state = .active } }
+                self.stream(o.url, id: id, size: o.size, over: conn, sendName: o.sendName, folder: o.folder,
+                            label: o.label, temp: o.temp, ask: true)
+            }
+        }
+    }
+
+    /// Free space where received files go, or nil if it can't be read.
+    private static func freeSpace(at dir: URL) -> Int64? {
+        (try? dir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
+    }
+    /// Room kept free beyond the file itself, so a transfer never fills the disk.
+    private static let spaceMargin: Int64 = 200 * 1024 * 1024
 
     /// A folder travels as one zip (`folder: true`); the phone unpacks it into a folder again.
     /// An older phone app just saves the zip.
@@ -1114,10 +1333,13 @@ final class AppState: ObservableObject {
                 return
             }
             let size = (try? zip.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
-            DispatchQueue.main.async { self.updateTransfer(id) { $0.size = size } }
-            self.fileQueue.async {
-                self.stream(zip, id: id, size: size, over: conn, sendName: name + ".zip", folder: true, label: name)
-                try? FileManager.default.removeItem(at: zip)
+            DispatchQueue.main.async {
+                self.updateTransfer(id) { $0.size = size }
+                let ask = self.phone?.caps.contains(Caps.files2) == true
+                self.fileQueue.async {
+                    self.stream(zip, id: id, size: size, over: conn, sendName: name + ".zip", folder: true, label: name,
+                                temp: true, ask: ask)
+                }
             }
         }
     }
@@ -1158,9 +1380,13 @@ final class AppState: ObservableObject {
     }
 
     /// Streams a file in 256 KiB chunks, waiting for each to be sent (simple flow control).
+    /// `ask`: the phone understands `ready` (Caps.files2): it says whether it has room and where to continue,
+    /// and a send cut off by a dropped connection is kept to finish when it's back. Runs on `fileQueue`.
     private func stream(_ url: URL, id: String, size: Int64, over conn: PhoneConnection, clip: Bool = false,
-                        sendName: String? = nil, folder: Bool = false, label: String? = nil) {
+                        sendName: String? = nil, folder: Bool = false, label: String? = nil, temp: Bool = false,
+                        ask: Bool = false) {
         guard let handle = try? FileHandle(forReadingFrom: url) else {
+            if temp { try? FileManager.default.removeItem(at: url) }
             DispatchQueue.main.async { self.updateTransfer(id) { $0.state = .failed } }
             return
         }
@@ -1168,16 +1394,39 @@ final class AppState: ObservableObject {
         let mime = folder ? "application/zip" : url.mimeType
         let sema = DispatchSemaphore(value: 0)
         var ok = true
+        var dropped = false
+        var refusedFree: Int64?
         var start: Message = ["t": "file_start", "id": id, "name": sendName ?? url.lastPathComponent, "size": size, "mime": mime]
         if clip { start["clip"] = true }
         if folder { start["folder"] = true }
+        let answer = ask && !clip ? fileReplies.expect(id) : nil
+        if answer != nil { start["ready"] = true }
         conn.send(start) { ok = $0; sema.signal() }
         sema.wait()
+        if !ok { dropped = true }
         var sent: Int64 = 0
+        if ok, let answer {
+            if answer.wait(timeout: .now() + 20) == .timedOut { ok = false }
+            switch fileReplies.take(id) {
+            case .ready(let offset)?:
+                if offset > 0, offset <= size, (try? handle.seek(toOffset: UInt64(offset))) != nil { sent = offset }
+            case .refused(let free)?:
+                refusedFree = free
+                ok = false
+            case .dropped?:
+                ok = false
+                dropped = true
+            case nil:
+                ok = false
+            }
+        }
         var lastReport = Date.distantPast
+        var stopped: LockedStops.Kind?
         while ok, let chunk = try? handle.read(upToCount: 256 * 1024), !chunk.isEmpty {
+            if let s = sendStops.take(id) { stopped = s; ok = false; break }
             conn.send(["t": "file_chunk", "id": id, "data": chunk.base64EncodedString()]) { ok = $0; sema.signal() }
             sema.wait()
+            if !ok { dropped = true; break }
             sent += Int64(chunk.count)
             if Date().timeIntervalSince(lastReport) > 0.1 {
                 lastReport = Date()
@@ -1185,11 +1434,28 @@ final class AppState: ObservableObject {
                 DispatchQueue.main.async { self.updateTransfer(id) { $0.bytes = s } }
             }
         }
-        if ok { conn.send(["t": "file_end", "id": id]) { ok = $0; sema.signal() }; sema.wait() }
+        if ok { conn.send(["t": "file_end", "id": id]) { ok = $0; sema.signal() }; sema.wait(); if !ok { dropped = true } }
         let final = sent
+        _ = sendStops.take(id)
+        let paused = (!ok && dropped && answer != nil) || stopped == .pause
+        if paused {
+            pausedOut[id] = Outgoing(url: url, size: size, sendName: sendName, folder: folder, label: label, temp: temp,
+                                     byUser: stopped == .pause)
+        } else if temp {
+            try? FileManager.default.removeItem(at: url)
+        }
         DispatchQueue.main.async {
-            self.updateTransfer(id) { $0.bytes = final; $0.state = ok ? .done : .failed }
-            guard !clip else { return }
+            let phoneName = self.phone?.name ?? "your phone"
+            self.updateTransfer(id) {
+                $0.bytes = final
+                $0.state = ok ? .done : paused ? .paused : stopped == .cancel ? .stopped : .failed
+                $0.byUser = stopped == .pause
+                if let free = refusedFree { $0.note = "Not enough space on \(phoneName) (\(free.fileSize) free)" }
+            }
+            // Paused or stopped on purpose: no sound or message.
+            guard stopped == nil else { return }
+            // Finished when the phone is back; the batch's sound and message wait until then.
+            guard !clip, !paused else { return }
             self.sentBatch.append((label ?? url.lastPathComponent, ok))
             // One sound and one message for a batch, once the last file is through.
             guard !self.transfers.contains(where: { $0.direction == .toPhone && $0.state == .active }) else { return }
@@ -1204,6 +1470,72 @@ final class AppState: ObservableObject {
                     : (batch.count == 1 ? "Sent \(batch[0].name) to \(phone)" : "Sent \(batch.count) files to \(phone)")
                 NotchController.shared.flash(symbol: failed == 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill", text: text)
             }
+        }
+    }
+
+    // MARK: Pause, resume, stop
+
+    /// Whether the phone understands Pause / Resume / Stop for transfers.
+    var canControlTransfers: Bool { phone?.caps.contains(Caps.fileCtl) == true && isConnected }
+
+    func pauseTransfer(_ id: String) { transferControl("file_pause", id: id, fromPhone: false) }
+    func resumeTransfer(_ id: String) { transferControl("file_resume", id: id, fromPhone: false) }
+    func stopTransfer(_ id: String) { transferControl("file_cancel", id: id, fromPhone: false) }
+
+    /// `file_pause` / `file_resume` / `file_cancel`, pressed here (`fromPhone` false: also tell the phone) or on
+    /// the phone. Works for both directions: the sender stops sending (and keeps the file to continue), the
+    /// receiver keeps what it has (or deletes it, when stopped).
+    private func transferControl(_ t: String, id: String, fromPhone: Bool) {
+        guard let tr = transfers.first(where: { $0.id == id }) else { return }
+        if !fromPhone { active?.send(["t": t, "id": id]) }
+        let sending = tr.direction == .toPhone
+        switch t {
+        case "file_pause":
+            guard tr.state == .active else { return }
+            if sending {
+                sendStops.set(id, .pause)
+            } else {
+                fileQueue.async {
+                    guard let file = self.incoming.removeValue(forKey: id) else { return }
+                    try? file.handle.close()
+                    let size = self.incomingSize.removeValue(forKey: id) ?? 0
+                    self.pausedIn[id] = (file.url, size, file.folder)
+                }
+                updateTransfer(id) { $0.state = .paused; $0.byUser = true }
+            }
+        case "file_resume":
+            guard tr.state == .paused else { return }
+            if sending {
+                guard let conn = active else { return }
+                updateTransfer(id) { $0.state = .active; $0.byUser = false }
+                fileQueue.async {
+                    guard let o = self.pausedOut.removeValue(forKey: id) else { return }
+                    self.stream(o.url, id: id, size: o.size, over: conn, sendName: o.sendName, folder: o.folder,
+                                label: o.label, temp: o.temp, ask: true)
+                }
+            } else {
+                // The phone sends it again from where it stopped (its file_start finds the part kept here).
+                updateTransfer(id) { $0.byUser = false }
+            }
+        case "file_cancel":
+            guard tr.state == .active || tr.state == .paused else { return }
+            if sending {
+                if tr.state == .active { sendStops.set(id, .cancel) }
+                fileQueue.async {
+                    if let o = self.pausedOut.removeValue(forKey: id), o.temp { try? FileManager.default.removeItem(at: o.url) }
+                }
+            } else {
+                fileQueue.async {
+                    if let file = self.incoming.removeValue(forKey: id) {
+                        try? file.handle.close()
+                        try? FileManager.default.removeItem(at: file.url)
+                    }
+                    self.incomingSize[id] = nil
+                    if let p = self.pausedIn.removeValue(forKey: id) { try? FileManager.default.removeItem(at: p.url) }
+                }
+            }
+            updateTransfer(id) { $0.state = .stopped; $0.byUser = false }
+        default: break
         }
     }
 
@@ -1239,10 +1571,36 @@ final class AppState: ObservableObject {
             ? { let n = (name as NSString).deletingPathExtension; return n.isEmpty ? "Folder" : n }() : nil
         let dir = isClip || folder != nil ? FileManager.default.temporaryDirectory
             : FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+        let ask = msg["ready"] as? Bool == true
+        // The same transfer again after the connection dropped: carry on from what's already here.
+        if !isClip, let p = pausedIn.removeValue(forKey: id), p.size == size, let handle = try? FileHandle(forWritingTo: p.url) {
+            let offset = (try? handle.seekToEnd()).map(Int64.init) ?? 0
+            incoming[id] = (handle, p.url, false, p.folder)
+            incomingSize[id] = size
+            if ask { active?.send(["t": "file_ready", "id": id, "offset": offset]) }
+            DispatchQueue.main.async { self.updateTransfer(id) { $0.state = .active; $0.bytes = offset } }
+            return
+        }
+        // Not enough room: say so instead of filling the disk.
+        if !isClip, size > 0, let free = Self.freeSpace(at: dir), size + Self.spaceMargin > free {
+            if ask { active?.send(["t": "file_refuse", "id": id, "reason": "space", "free": free]) }
+            let peer = phone?.name ?? "phone"
+            DispatchQueue.main.async {
+                self.transfers.insert(Transfer(id: id, name: folder ?? name, size: size, direction: .fromPhone,
+                                               state: .failed, peer: peer), at: 0)
+                self.updateTransfer(id) { $0.note = "Not enough space on this Mac (\(free.fileSize) free)" }
+                Feedback.play(.failed)
+                self.notifier.postLocal(title: "Couldn't receive \(folder ?? name)",
+                                        body: "There isn't enough space on this Mac: it needs \(size.fileSize) and \(free.fileSize) is free.")
+            }
+            return
+        }
         let url = uniqueURL(in: dir, name: isClip ? "macndroid-clip-\(id).png" : folder != nil ? "macndroid-folder-\(id).zip" : name)
         FileManager.default.createFile(atPath: url.path, contents: nil)
         guard let handle = try? FileHandle(forWritingTo: url) else { return }
         incoming[id] = (handle, url, isClip, folder)
+        incomingSize[id] = size
+        if ask { active?.send(["t": "file_ready", "id": id, "offset": 0]) }
         guard !isClip else { return }
         let peer = phone?.name ?? "phone"
         DispatchQueue.main.async {
@@ -1265,6 +1623,7 @@ final class AppState: ObservableObject {
 
     private func finishIncomingFile(_ id: String) {
         guard let file = incoming.removeValue(forKey: id) else { return }
+        incomingSize[id] = nil
         try? file.handle.close()
         if let gid = galleryIncoming.removeValue(forKey: id) {
             let final = file.url.deletingPathExtension()
@@ -1539,4 +1898,64 @@ final class ApprovalButtons: NSObject {
     init(_ answer: @escaping (Bool) -> Void) { self.answer = answer }
     @objc func allow() { answer(true) }
     @objc func deny() { answer(false) }
+}
+
+/// Answers to a `file_start` that asked for one (`ready: true`). They arrive while the file queue is busy
+/// sending, so they're handed over here instead.
+final class FileReplies {
+    enum Answer { case ready(Int64), refused(free: Int64), dropped }
+    private let lock = NSLock()
+    private var waiting: [String: DispatchSemaphore] = [:]
+    private var answers: [String: Answer] = [:]
+
+    func expect(_ id: String) -> DispatchSemaphore {
+        let s = DispatchSemaphore(value: 0)
+        lock.lock(); waiting[id] = s; answers[id] = nil; lock.unlock()
+        return s
+    }
+
+    func deliver(_ msg: Message) {
+        guard let id = msg["id"] as? String else { return }
+        let answer: Answer = msg["t"] as? String == "file_refuse"
+            ? .refused(free: (msg["free"] as? NSNumber)?.int64Value ?? 0)
+            : .ready((msg["offset"] as? NSNumber)?.int64Value ?? 0)
+        lock.lock()
+        let s = waiting.removeValue(forKey: id)
+        if s != nil { answers[id] = answer }
+        lock.unlock()
+        s?.signal()
+    }
+
+    /// The connection dropped: every send still waiting gets `dropped`.
+    func dropAll() {
+        lock.lock()
+        let all = waiting
+        waiting.removeAll()
+        for id in all.keys { answers[id] = .dropped }
+        lock.unlock()
+        all.values.forEach { $0.signal() }
+    }
+
+    func take(_ id: String) -> Answer? {
+        lock.lock(); defer { lock.unlock() }
+        waiting[id] = nil
+        return answers.removeValue(forKey: id)
+    }
+}
+
+/// A date read and written from several threads.
+/// Pause or Stop pressed for sends in progress, by id.
+final class LockedStops {
+    enum Kind { case pause, cancel }
+    private let lock = NSLock()
+    private var stops: [String: Kind] = [:]
+    func set(_ id: String, _ k: Kind) { lock.lock(); stops[id] = k; lock.unlock() }
+    func take(_ id: String) -> Kind? { lock.lock(); defer { lock.unlock() }; return stops.removeValue(forKey: id) }
+}
+
+final class LockedDate {
+    private let lock = NSLock()
+    private var date = Date()
+    var value: Date { lock.lock(); defer { lock.unlock() }; return date }
+    func set(_ d: Date) { lock.lock(); date = d; lock.unlock() }
 }

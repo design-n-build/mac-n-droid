@@ -19,6 +19,12 @@ MAX_FRAME = 8 * 1024 * 1024
 DEFAULT_PORT = 47800
 
 
+
+# Features this computer announces in `welcome` (PROTOCOL.md, v0.14.5 additions).
+FILES2 = "files2"  # resumable transfers and the free-space check
+PLAY_ON = "play_on"  # understands play_on_phone / play_on_computer from the phone's own buttons
+CAPS = (FILES2, PLAY_ON)
+
 class Session:
     def __init__(self, sock: socket.socket, server: "Server"):
         self.id = uuid.uuid4().hex
@@ -118,8 +124,8 @@ class Session:
         if self.closed or not self.keyed or self.authenticated:
             return
         self.authenticated = True
-        self.sock.settimeout(90)  # Phones ping every 20 seconds.
-        welcome = {"t": "welcome", "name": self.server.name}
+        self.sock.settimeout(45)  # Phones ping every 20 s: nothing for 45 s means it left the Wi-Fi.
+        welcome = {"t": "welcome", "name": self.server.name, "caps": list(CAPS)}
         if device_key:
             welcome["deviceKey"] = base64.b64encode(device_key).decode()
         self.send(welcome)

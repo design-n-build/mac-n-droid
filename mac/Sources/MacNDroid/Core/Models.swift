@@ -5,6 +5,26 @@ struct PhoneInfo: Equatable {
     var name: String
     var model: String
     var os: String
+    /// The phone app's build number (Android versionCode); 0 for apps older than 0.14.5, which don't send it.
+    var app: Int = 0
+
+    /// What it understands beyond the basics (`caps` in its device message), see `Caps`.
+    var caps: Set<String> = []
+
+    /// 0.14.5 and later (versionCode 37+): forget/unpair messages, timer controls, Play on, free-space checks.
+    var hasV0145: Bool { app >= 37 }
+}
+
+/// Features a device announces in `device` / `welcome`, so newer ones use them only with each other.
+enum Caps {
+    /// Answers a `file_start` that has `ready: true` with `file_ready` (`offset`: continue from there) or
+    /// `file_refuse` (`reason: "space"`), and keeps an interrupted transfer to continue it after reconnecting.
+    static let files2 = "files2"
+    /// Understands `play_on_phone` / `play_on_computer` from the phone's own buttons.
+    static let playOn = "play_on"
+    /// Pause, resume and stop a transfer from either end: `file_pause`, `file_resume`, `file_cancel` (each `id`).
+    static let fileCtl = "file_ctl"
+    static let mine = [files2, playOn, fileCtl]
 }
 
 struct NotifAction: Hashable, Identifiable {
@@ -86,7 +106,9 @@ struct KnownApp: Codable, Identifiable, Equatable {
 
 struct Transfer: Identifiable, Equatable {
     enum Direction { case toPhone, fromPhone }
-    enum State: Equatable { case active, done, failed }
+    /// `paused`: the connection dropped (it continues where it stopped when the phone reconnects), or someone
+    /// paused it (`byUser`; it continues when someone resumes it). `stopped`: someone stopped it.
+    enum State: Equatable { case active, paused, done, failed, stopped }
     let id: String
     var name: String
     var size: Int64
@@ -96,6 +118,10 @@ struct Transfer: Identifiable, Equatable {
     var localURL: URL?
     var peer: String = "phone"
     var date = Date()
+    /// Why it failed, when there's something useful to say ("Not enough space on Pixel 8").
+    var note: String?
+    /// Paused with the Pause button (here or on the phone), not by a dropped connection.
+    var byUser = false
 
     var progress: Double { size > 0 ? min(1, Double(bytes) / Double(size)) : (state == .done ? 1 : 0) }
 }

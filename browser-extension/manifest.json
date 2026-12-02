@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Mac n Droid",
-  "version": "0.14.2",
+  "version": "0.14.5",
   "description": "Control music and videos playing in your browser from your Android phone, and open pages and links on it. Needs the Mac n Droid app.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -49,7 +49,7 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "mac-n-droid@macndroid.app",
-      "strict_min_version": "140.0",
+      "strict_min_version": "142.0",
       "data_collection_permissions": {
         "required": [
           "none"

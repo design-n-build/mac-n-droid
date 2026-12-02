@@ -11,6 +11,8 @@
     .status { color: GrayText; font-size: 12px; }
     button { width: 100%; padding: 7px 10px; border-radius: 7px; border: none; font: inherit; font-weight: 500;
              background: #0a84ff; color: white; cursor: pointer; }
+    button.quiet { margin-top: 8px; background: color-mix(in srgb, GrayText 16%, transparent); color: CanvasText; }
+    button[hidden] { display: none; }
     button:disabled { background: color-mix(in srgb, GrayText 35%, transparent); color: GrayText; cursor: default; }
     .media { margin-bottom: 12px; padding: 8px 10px; border-radius: 7px; font-size: 12px; line-height: 1.35;
              background: color-mix(in srgb, GrayText 14%, transparent); }
@@ -27,6 +29,7 @@
   </div>
   <div class="media" id="media"></div>
   <button id="send" disabled>Open on Your Phone</button>
+  <button id="setup" class="quiet" hidden>How to Set Up</button>
   <div class="note" id="note">Music and videos playing in this browser can be paused and skipped from your phone. Right-click a link to open it on your phone.</div>
   <script src="popup.js"></script>
 </body>

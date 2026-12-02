@@ -1,7 +1,5 @@
 <resources>
     <style name="Theme.MacNDroid" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowBackground">@color/window_bg</item>
     </style>
     <style name="Theme.MacNDroid.Invisible" parent="android:Theme.Translucent.NoTitleBar">
@@ -11,4 +9,7 @@
         <item name="android:backgroundDimEnabled">false</item>
         <item name="android:windowAnimationStyle">@null</item>
     </style>
+    <!-- "Open on computer" from the share sheet: no window at all, so the app that shared (a YouTube video) stays
+         on screen untouched instead of losing its picture. The activity finishes in onCreate. -->
+    <style name="Theme.MacNDroid.NoDisplay" parent="android:Theme.NoDisplay" />
 </resources>

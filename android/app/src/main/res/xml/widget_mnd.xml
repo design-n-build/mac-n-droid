@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One Mac n Droid widget that changes shape with its size, like Google's (ui/Widgets.kt): 1×1 the logo,
+     2×1 a pill, one row wider: a row of buttons, 2×2 a grid of four, 3×2+ the computer's music and the buttons. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_desc"
+    android:initialLayout="@layout/widget_player"
+    android:previewLayout="@layout/widget_player"
+    android:minWidth="40dp" android:minHeight="40dp"
+    android:minResizeWidth="40dp" android:minResizeHeight="40dp"
+    android:maxResizeWidth="600dp" android:maxResizeHeight="400dp"
+    android:targetCellWidth="4" android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

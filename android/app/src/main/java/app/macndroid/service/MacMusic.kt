@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import app.macndroid.ui.Widgets
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.media.MediaMetadata
@@ -30,11 +31,17 @@ import org.json.JSONObject
  */
 object MacMusic {
     private const val NOTIF = 70
+    private const val PLAY_HERE = "play_here"
     private var session: MediaSession? = null
     private var ctx: Context? = null
     private var art: Bitmap? = null
     private var lastTitle = ""
     @Volatile var isShowing = false
+        private set
+
+    /** What's playing on the computer, for the home-screen music widget (null when nothing is). */
+    data class Track(val title: String, val artist: String, val app: String, val playing: Boolean, val art: Bitmap?, val volume: Int)
+    @Volatile var current: Track? = null
         private set
     private var macVolume = -1
     private var volumeFixed = false
@@ -103,6 +110,9 @@ object MacMusic {
                 override fun onSkipToNext() = command("next")
                 override fun onSkipToPrevious() = command("prev")
                 override fun onStop() = command("pause")
+                override fun onCustomAction(action: String, extras: android.os.Bundle?) {
+                    if (action == PLAY_HERE) command("play_here")
+                }
             })
             s.setSessionActivity(PendingIntent.getActivity(app, 0, Intent(app, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             session = s
@@ -133,10 +143,19 @@ object MacMusic {
                 PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS)
             .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, posMs, if (playing) 1f else 0f,
                 SystemClock.elapsedRealtime())
+            .apply {
+                // Android 13+ builds the media player in Quick Settings and on the lock screen from the session,
+                // not the notification's buttons: Play on phone is a custom action there.
+                if (Link.PLAY_ON in Link.computerCaps) {
+                    addCustomAction(PlaybackState.CustomAction.Builder(PLAY_HERE, "Play on phone", R.drawable.ic_phone_handoff).build())
+                }
+            }
             .build())
         applyVolume(s)
         s.isActive = true
         post(app, s, title, msg.optString("artist"), app_, playing)
+        val now = Track(title, msg.optString("artist"), app_, playing, art, if (volumeFixed) -1 else macVolume)
+        if (now != current) { current = now; Widgets.refresh(app) }
     }
 
     private fun post(c: Context, s: MediaSession, title: String, artist: String, app: String, playing: Boolean) {
@@ -160,8 +179,12 @@ object MacMusic {
                 else action(android.R.drawable.ic_media_play, "Play", "play"))
             .addAction(action(android.R.drawable.ic_media_next, "Next", "next"))
             .apply {
-                // Expanded notification: the Mac's volume, down and up.
-                if (macVolume >= 0 && !volumeFixed) {
+                // Play on phone: the computer hands what's playing to this phone (same spot) and stops it there.
+                // The phone's volume keys still set the computer's volume, so the volume buttons make room for it.
+                if (Link.PLAY_ON in Link.computerCaps) {
+                    addAction(action(R.drawable.ic_phone_handoff, "Play on phone", "play_here"))
+                } else if (macVolume >= 0 && !volumeFixed) {
+                    // Expanded notification: the Mac's volume, down and up.
                     addAction(action(R.drawable.ic_volume_down, "Volume down", "vol_down"))
                     addAction(action(R.drawable.ic_volume_up, "Volume up", "vol_up"))
                 }
@@ -173,10 +196,12 @@ object MacMusic {
 
     fun command(cmd: String) {
         if (cmd == "vol_up" || cmd == "vol_down") { stepVolume(cmd == "vol_up"); return }
+        if (cmd == "play_here") { Link.post(JSONObject().put("t", "play_on_phone")); return }
         Link.post(JSONObject().put("t", "mac_media_cmd").put("cmd", cmd))
     }
 
     fun end() {
+        if (current != null) { current = null; ctx?.let { Widgets.refresh(it) } }
         ctx?.getSystemService(NotificationManager::class.java)?.cancel(NOTIF)
         session?.let { it.isActive = false; it.release() }
         session = null

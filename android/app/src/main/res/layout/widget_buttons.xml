@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's buttons in a row: the main one (Send files) is a wide pill, then tonal ones: clipboard,
+     notifications on the computer (switch), sharing (switch, the app's logo) and open the app. Which tonal ones
+     show depends on the width (ui/Widgets.kt). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/buttons"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal">
+    <LinearLayout
+        android:id="@+id/primary"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="@drawable/widget_btn_primary"
+        android:contentDescription="Send files"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp">
+        <ImageView
+            android:id="@+id/primary_icon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_upload"
+            android:tint="@color/w_on_primary" />
+        <TextView
+            android:id="@+id/primary_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="Send files"
+            android:textColor="@color/w_on_primary"
+            android:textSize="14sp"
+            android:visibility="gone" />
+    </LinearLayout>
+    <ImageView
+        android:id="@+id/t_clip"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/widget_tonal"
+        android:contentDescription="Send clipboard"
+        android:scaleType="center"
+        android:src="@drawable/ic_clipboard"
+        android:tint="@color/w_btn_icon" />
+    <ImageView
+        android:id="@+id/t_notif"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/widget_tonal"
+        android:contentDescription="Notifications on computer"
+        android:scaleType="center"
+        android:src="@drawable/ic_w_bell"
+        android:tint="@color/w_btn_icon" />
+    <ImageView
+        android:id="@+id/t_share"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/widget_tonal"
+        android:contentDescription="Pause sharing"
+        android:padding="2dp"
+        android:scaleType="center"
+        android:src="@drawable/ic_stat_logo"
+        android:tint="@color/w_btn_icon" />
+    <ImageView
+        android:id="@+id/t_open"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/widget_tonal"
+        android:contentDescription="Open Mac n Droid"
+        android:scaleType="center"
+        android:src="@drawable/ic_w_open"
+        android:tint="@color/w_btn_icon" />
+</LinearLayout>

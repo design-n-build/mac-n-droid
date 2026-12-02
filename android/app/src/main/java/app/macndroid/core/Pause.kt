@@ -111,6 +111,7 @@ object Pause {
 
     /** Refresh the status notification and the Quick Settings tiles. */
     private fun changed(ctx: Context) {
+        app.macndroid.ui.Widgets.refresh(ctx)
         runCatching {
             ctx.startService(Intent(ctx, SyncService::class.java).setAction(SyncService.ACTION_REFRESH))
         }
@@ -125,7 +126,7 @@ object Pause {
     private val OUT = setOf(
         "ping", "pong", "hello", "device", "battery", "paused", "ring_stopped",
         "gallery_access", "mac_media_want", "notif_removed", "live_end", "media_end", "mirror_stopped",
-        "key_saved", "approve",
+        "key_saved", "approve", "unpair",
     )
     /** Computer → phone: Find my phone, and the computer going to sleep. */
     private val IN = setOf("ring", "ring_stop", "bye", "approve_request", "unpaired")

@@ -30,6 +30,8 @@ class MediaSync(private val ctx: Context) {
     private class Player(val controller: MediaController, val callback: MediaController.Callback) {
         val id: String = controller.packageName
         var playingSince = 0L
+        /** When its track last changed (elapsed realtime), to tell a newly opened video from an old paused one. */
+        var changedAt = SystemClock.elapsedRealtime()
         var lastSignature = ""
         var lastArtKey: String? = null
         var sent = false
@@ -49,7 +51,9 @@ class MediaSync(private val ctx: Context) {
             push(p)
             handler.postDelayed({ MacMusic.refresh() }, 500)
         }
-        override fun onMetadataChanged(metadata: MediaMetadata?) { players[token()]?.let(::push) }
+        override fun onMetadataChanged(metadata: MediaMetadata?) {
+            players[token()]?.let { it.changedAt = SystemClock.elapsedRealtime(); push(it) }
+        }
         override fun onSessionDestroyed() = refreshSessions()
     }
 
@@ -140,6 +144,8 @@ class MediaSync(private val ctx: Context) {
             .put("canPrev", a and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L)
             .put("canNext", a and PlaybackState.ACTION_SKIP_TO_NEXT != 0L)
             .put("canSeek", a and PlaybackState.ACTION_SEEK_TO != 0L)
+        // YouTube Music shares the video id here: Play on computer then opens that exact song.
+        md.getString(MediaMetadata.METADATA_KEY_MEDIA_ID)?.takeIf { it.isNotBlank() && it.length <= 64 }?.let { msg.put("mediaId", it) }
 
         val artKey = "$title|$artist|$album"
         val signature = "$artKey|$duration|$playing|${st.position / 1000}|${st.playbackSpeed}"
@@ -155,6 +161,71 @@ class MediaSync(private val ctx: Context) {
         if (!p.iconSent) { appIcon(c.packageName)?.let { msg.put("icon", it) }; p.iconSent = true }
         p.sent = true
         Link.post(msg)
+    }
+
+    /**
+     * "Open on computer" for a link shared from an app that's playing: the computer continues from the same spot
+     * (YouTube's `t=`), and it's paused here, so it doesn't play on both. `from` is the app that shared it (the
+     * share's referrer), when Android says. Returns the link to send. Main thread.
+     */
+    fun handOff(url: String, from: String?): String {
+        val host = runCatching { android.net.Uri.parse(url).host?.lowercase() }.getOrNull() ?: return url
+        val playing = players.values.filter { isPlaying(it.controller.playbackState) }
+        val forHost = when {
+            host == "music.youtube.com" -> setOf("com.google.android.apps.youtube.music")
+            host.endsWith("youtube.com") || host == "youtu.be" -> setOf("com.google.android.youtube", "com.google.android.apps.youtube.music")
+            host.endsWith("spotify.com") || host == "spotify.link" -> setOf("com.spotify.music")
+            else -> emptySet()
+        }
+        // Paused here counts too: it carries on from the same spot there (and plays).
+        val paused = players.values.filter { !isPlaying(it.controller.playbackState) && isAlive(it.controller.playbackState) }
+        val p = playing.firstOrNull { it.controller.packageName == from } ?: playing.firstOrNull { it.controller.packageName in forHost }
+            ?: paused.firstOrNull { it.controller.packageName == from } ?: paused.firstOrNull { it.controller.packageName in forHost }
+            ?: return url
+        val st = p.controller.playbackState
+        val pos = if (st == null) 0L else if (!isPlaying(st)) st.position
+            else st.position + ((SystemClock.elapsedRealtime() - st.lastPositionUpdateTime) * st.playbackSpeed).toLong()
+        if (isPlaying(st)) {
+            p.controller.transportControls.pause()
+            // The share sheet blanks the app's video while it covers it, and a paused video draws no new frame, so
+            // the picture stayed black. Once the app is back in front, a seek to the same spot redraws it.
+            val c = p.controller
+            for (delay in listOf(700L, 1_500L)) handler.postDelayed({
+                val now = c.playbackState ?: return@postDelayed
+                if (!isPlaying(now) && isAlive(now)) c.transportControls.seekTo(now.position)
+            }, delay)
+        }
+        if (!(host.endsWith("youtube.com") || host == "youtu.be") || pos < 5_000) return url
+        return runCatching {
+            val u = android.net.Uri.parse(url)
+            val b = u.buildUpon().clearQuery()
+            u.queryParameterNames.filter { it != "t" }.forEach { k -> u.getQueryParameters(k).forEach { b.appendQueryParameter(k, it) } }
+            b.appendQueryParameter("t", "${pos / 1000}s").build().toString()
+        }.getOrDefault(url)
+    }
+
+    /**
+     * A YouTube or Spotify link from the computer just opened here to carry on what was playing there: if the app
+     * opens it paused, start it. Checks for a few seconds while the app loads; stops once it's playing.
+     */
+    fun expectPlay(url: String) {
+        val host = runCatching { android.net.Uri.parse(url).host?.lowercase() }.getOrNull() ?: return
+        val pkgs = when {
+            host == "music.youtube.com" -> setOf("com.google.android.apps.youtube.music")
+            host.endsWith("youtube.com") || host == "youtu.be" -> setOf("com.google.android.youtube")
+            host.endsWith("spotify.com") || host == "spotify.link" -> setOf("com.spotify.music")
+            else -> return
+        }
+        val started = SystemClock.elapsedRealtime()
+        var done = false
+        for (delay in listOf(2_500L, 4_500L, 7_000L, 10_000L)) handler.postDelayed({
+            if (done) return@postDelayed
+            val p = players.values.filter { it.controller.packageName in pkgs }.maxByOrNull { it.changedAt } ?: return@postDelayed
+            if (isPlaying(p.controller.playbackState)) { done = true; return@postDelayed }
+            // Only a session that changed since the link opened (the new video), not one left paused earlier.
+            if (p.changedAt < started) return@postDelayed
+            p.controller.transportControls.play()
+        }, delay)
     }
 
     /** `id` picks the player (package name); without it, the most recently playing one. */

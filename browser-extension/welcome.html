@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set up Mac n Droid</title>
+  <style>
+    :root { color-scheme: light dark; --accent: #0a84ff; --ok: #0da457; --line: color-mix(in srgb, GrayText 28%, transparent);
+            --soft: color-mix(in srgb, GrayText 12%, transparent);
+            font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+    body { margin: 0; background: Canvas; color: CanvasText; }
+    main { max-width: 560px; margin: 0 auto; padding: 56px 20px 64px; }
+    header { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+    header img { width: 44px; height: 44px; }
+    h1 { font-size: 26px; line-height: 1.2; margin: 0; font-weight: 650; }
+    .lead { color: GrayText; margin: 6px 0 32px; }
+    ol { list-style: none; margin: 0; padding: 0; }
+    li { display: grid; grid-template-columns: 32px 1fr; gap: 14px; padding: 20px 0; border-top: 1px solid var(--line); }
+    li:last-child { border-bottom: 1px solid var(--line); }
+    .num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600;
+           background: var(--soft); }
+    li.done .num { background: var(--ok); color: white; }
+    li.current .num { background: var(--accent); color: white; }
+    h2 { font-size: 16px; margin: 3px 0 4px; font-weight: 600; }
+    p { margin: 0; color: GrayText; }
+    li.current p, li.done p { color: CanvasText; opacity: .8; }
+    .state { font-size: 13px; margin-top: 8px; display: flex; align-items: center; gap: 7px; color: GrayText; }
+    .state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    li.done .state { color: var(--ok); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    a.button { display: inline-block; padding: 8px 14px; border-radius: 8px; font-weight: 500; text-decoration: none;
+               background: var(--accent); color: white; }
+    a.button.quiet { background: var(--soft); color: CanvasText; }
+    li:not(.current) .actions { display: none; }
+    ul.tips { margin: 10px 0 0; padding-left: 18px; color: CanvasText; opacity: .8; }
+    ul.tips li { display: list-item; border: 0; padding: 2px 0; }
+    .foot { margin-top: 28px; font-size: 13px; color: GrayText; }
+    .foot a { color: inherit; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <picture><source srcset="icons/icon-128.png" media="(prefers-color-scheme: dark)"><img src="icons/icon-dark-128.png" alt=""></picture>
+      <h1 id="title">Set up Mac n Droid</h1>
+    </header>
+    <p class="lead" id="lead">This extension works with the free Mac n Droid app on this computer, which connects to your Android phone. Two steps and you're done.</p>
+
+    <ol>
+      <li id="s-app">
+        <div class="num">1</div>
+        <div>
+          <h2>Get the app on this computer</h2>
+          <p id="app-text">Download Mac n Droid, install it and open it. It's free.</p>
+          <div class="actions">
+            <a class="button" id="download" href="https://design-n-build.github.io/mac-n-droid/#download" target="_blank" rel="noopener">Download Mac n Droid</a>
+          </div>
+          <div class="state" id="app-state">Looking for the app…</div>
+        </div>
+      </li>
+      <li id="s-phone">
+        <div class="num">2</div>
+        <div>
+          <h2>Pair your phone</h2>
+          <p>Install Mac n Droid on your Android phone. Then, in the app on this computer, choose Pair a Phone and scan the code with your phone.</p>
+          <div class="actions">
+            <a class="button quiet" href="https://design-n-build.github.io/mac-n-droid/#download" target="_blank" rel="noopener">Get the Android app</a>
+          </div>
+          <div class="state" id="phone-state">Waiting for step 1</div>
+        </div>
+      </li>
+      <li id="s-try">
+        <div class="num">3</div>
+        <div>
+          <h2>Try it</h2>
+          <p>Everything works from this browser now:</p>
+          <ul class="tips">
+            <li>Play a video or song: it shows in your phone's media controls.</li>
+            <li>Click the Mac n Droid button in the toolbar to open this page on your phone.</li>
+            <li>Right-click a link and choose Open Link on Your Phone.</li>
+          </ul>
+        </div>
+      </li>
+    </ol>
+
+    <p class="foot">The extension talks only to the app on this computer. It doesn't collect anything or send anything to the internet.
+      <a href="https://design-n-build.github.io/mac-n-droid/" target="_blank" rel="noopener">About Mac n Droid</a></p>
+  </main>
+  <script src="welcome.js"></script>
+</body>
+</html>

@@ -58,8 +58,33 @@ object Link {
     @Volatile private var socket: Socket? = null
     @Volatile private var out: DataOutputStream? = null
     @Volatile private var cipher: SessionCipher? = null
+    /** When the computer last sent anything, to tell a working connection from one that died quietly. */
+    @Volatile private var lastHeard = 0L
 
     val isConnected get() = _status.value == Status.Connected
+
+    /** Features this app understands beyond the basics (PROTOCOL.md, v0.14.5 additions). */
+    const val FILES2 = "files2"
+    /** The computer does Play on phone / Play on computer when the phone asks. */
+    const val PLAY_ON = "play_on"
+    /** Pause, resume and stop a transfer from either end (`file_pause`, `file_resume`, `file_cancel`). */
+    const val FILE_CTL = "file_ctl"
+    private val CAPS = listOf(FILES2, FILE_CTL)
+
+    /** What the connected computer announced in `welcome` (empty for computers before 0.14.5). */
+    @Volatile var computerCaps: Set<String> = emptySet()
+        private set
+
+    /**
+     * Unpaired on this phone: tell the computer (0.14.5+ forgets it too and shows its pairing code), then stop.
+     * Waits up to a second for the message to go out.
+     */
+    fun unpair() {
+        scope.launch {
+            if (isConnected) withTimeoutOrNull(1000) { send(JSONObject().put("t", "unpair")) }
+            stop()
+        }
+    }
 
     fun start(ctx: Context) {
         if (job?.isActive == true) { kick(); return }
@@ -78,6 +103,21 @@ object Link {
     fun kick() { wake.trySend(Unit) }
 
     fun post(msg: JSONObject) { scope.launch { send(msg) } }
+
+    /**
+     * Make sure the computer is still there: ping it, and if nothing comes back within a few seconds, drop the
+     * connection so it reconnects straight away. Phones that pause apps in the background (OnePlus, OPPO, vivo,
+     * Xiaomi) can leave a connection that looks open but no longer delivers anything; without this, what was
+     * sent would only arrive once the app is opened again. [onOk] runs once the computer has answered.
+     */
+    fun confirm(onOk: () -> Unit) {
+        val since = System.currentTimeMillis()
+        scope.launch {
+            if (!send(JSONObject().put("t", "ping"))) { kick(); return@launch }
+            val answered = withTimeoutOrNull(4_000) { while (lastHeard < since) delay(100); true } == true
+            if (answered) onOk() else { Log.w(TAG, "no answer from the computer: reconnecting"); closeSocket(); kick() }
+        }
+    }
 
     suspend fun send(msg: JSONObject): Boolean {
         if (!Pause.allowsOut(msg.optString("t"))) return false   // sharing is paused
@@ -171,6 +211,9 @@ object Link {
                 .put("name", deviceName(ctx))
                 .put("model", "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}")
                 .put("os", "Android ${Build.VERSION.RELEASE}")
+                // The app's build number and features: newer computers offer what this version supports.
+                .put("app", appVersion(ctx))
+                .put("caps", org.json.JSONArray(CAPS))
                 .toString().toByteArray()))
             var welcome = JSONObject(String(c.open(readFrame(input))))
             if (welcome.optString("t") == "approval") {
@@ -187,6 +230,8 @@ object Link {
             val newKey = welcome.optString("deviceKey").takeIf { it.isNotEmpty() }?.let { Base64.decode(it, Base64.DEFAULT) }
             if (newKey != null && newKey.size == 32) Prefs.saveDeviceKey(newKey)
             welcome.optString("name").takeIf { it.isNotBlank() }?.let { Prefs.updateMacName(it) }
+            computerCaps = welcome.optJSONArray("caps")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() }
+                ?: emptySet()
             Prefs.updateEndpoint(sock.inetAddress.hostAddress ?: "", sock.port)
 
             cipher = c
@@ -201,6 +246,7 @@ object Link {
             try {
                 while (true) {
                     val msg = JSONObject(String(c.open(readFrame(input))))
+                    lastHeard = System.currentTimeMillis()
                     when (msg.optString("t")) {
                         "ping" -> post(JSONObject().put("t", "pong"))
                         "pong" -> {}
@@ -250,6 +296,11 @@ object Link {
     fun deviceName(ctx: Context): String =
         Settings.Global.getString(ctx.contentResolver, Settings.Global.DEVICE_NAME)
             ?: "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}"
+
+    private fun appVersion(ctx: Context): Long = runCatching {
+        val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+        if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+    }.getOrDefault(0L)
 }
 
 /** Android 17+ can block the app from the local network. Then nothing connects, so say so (at most hourly). */
@@ -277,4 +328,5 @@ internal object LocalNetworkBlocked {
             .build()
         runCatching { ctx.getSystemService(android.app.NotificationManager::class.java).notify(NOTIF, n) }
     }
+
 }

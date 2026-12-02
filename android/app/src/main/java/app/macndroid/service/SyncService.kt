@@ -54,15 +54,27 @@ class SyncService : Service() {
         override fun onAvailable(network: Network) = Link.kick()
     }
 
+    /** Android didn't allow the service to start (see [onCreate]); it does nothing and stops. */
+    private var refused = false
+
     override fun onCreate() {
         super.onCreate()
+        // Android 15+ doesn't allow some starts, such as right after a phone restart. That used to crash the
+        // whole app, after which nothing reconnected until it was opened. Now it stops quietly, and the
+        // accessibility service, notification access or opening the app starts it again when that's allowed.
+        val started = runCatching { startInForeground(Link.status.value) }
+        if (started.isFailure) {
+            android.util.Log.w("SyncService", "not allowed to start now", started.exceptionOrNull())
+            refused = true
+            stopSelf()
+            return
+        }
         instance = this
         TransferProgress.start(this)
         ringer = Ringer(this)
         files = FileTransfers(this)
         media = MediaSync(this)
         screenshots = ScreenshotWatcher(this)
-        startInForeground(Link.status.value)
         media.start()
         volume = PhoneVolume(this).also { it.start() }
         Controls.checkLost(this)
@@ -82,6 +94,7 @@ class SyncService : Service() {
             ClipboardSync.flushPending()
             app.macndroid.ui.ShareShortcuts.publish(this)
             media.resync()
+            if (Link.FILES2 in Link.computerCaps) files.resume()
             main.post { volume.report(force = true) }
             main.post { screenshots.refresh(); SmsBridge.start(this) }
         }
@@ -103,6 +116,7 @@ class SyncService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (refused) return START_NOT_STICKY
         when (intent?.action) {
             ACTION_SEND_URIS -> {
                 val uris = buildList {
@@ -127,6 +141,7 @@ class SyncService : Service() {
     }
 
     override fun onDestroy() {
+        if (refused) { super.onDestroy(); return }
         instance = null
         statusJob?.cancel()
         ScreenMirror.stop(notifyMac = false)
@@ -164,6 +179,9 @@ class SyncService : Service() {
             "ring" -> main.post { ringer.start() }
             "ring_stop" -> main.post { ringer.stop(notifyMac = false) }
             "file_start", "file_chunk", "file_end" -> files.handleIncoming(msg)
+            "file_ready", "file_refuse" -> files.onReply(msg)
+            "file_pause", "file_resume", "file_cancel" ->
+                main.post { files.control(msg.optString("t"), msg.optString("id"), fromComputer = true) }
             "mirror_start" -> main.post { ScreenMirror.request(this) }
             "mirror_stop" -> main.post { ScreenMirror.stop(notifyMac = false) }
             "mirror_key" -> ScreenMirror.requestKeyFrame()
@@ -273,15 +291,6 @@ class SyncService : Service() {
         }
     }
 
-    /** Adds/removes the mediaProjection foreground type around a mirroring session. */
-    fun setProjectionForeground(on: Boolean) {
-        val n = buildNotification(Link.status.value)
-        runCatching {
-            if (on && Build.VERSION.SDK_INT >= 29) {
-                startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-            } else startInForeground(Link.status.value)
-        }.onFailure { android.util.Log.w("SyncService", "foreground type change failed", it) }
-    }
 
     private fun updateNotification(s: Link.Status) {
         runCatching {
