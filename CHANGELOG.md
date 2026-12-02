@@ -1,5 +1,18 @@
 # What's new
 
+## 0.14.5 (Mac, Android, Windows, browser extension; Linux beta)
+- **Play on Mac, Play on phone.** Move what's playing to the other device: the same song or video carries on from the same spot, and the first device pauses. Use the laptop and phone buttons in the notch, the sidebar player or the phone's media controls.
+- **Share, then Open on Mac.** Sharing a YouTube video from the phone plays it on your computer at the same second, and the phone pauses.
+- **A new home-screen widget.** One Mac n Droid widget that changes with its size: a logo, a row of buttons, or a music player with Send files and Send clipboard. Its colours follow your wallpaper.
+- **Pause, resume or stop a transfer** from either device. Big transfers also carry on after Wi-Fi drops, and never fill up the disk.
+- **Timers from your computer:** pause, resume or stop a phone timer or stopwatch from the sidebar.
+- **Copies and screenshots arrive without opening the app** on the phone.
+- **A new phone starts clean.** Forget Phone on the computer, or Unpair on the phone, takes both back to pairing, and old notifications, apps and files don't carry over.
+- **Android looks right with large text and in landscape:** the send buttons get their own line, the bottom bar shows just icons, and landscape and tablets get a side rail. Restarting the phone no longer shows a "has stopped" message.
+- **Browser extension: a setup page.** Adding the extension opens a short guide to get the app and pair your phone, and it ticks each step off as you go.
+- **Mac: the notch keeps working after sleep.** Notifications and live updates stopped appearing in the notch after the Mac had slept for a while, until the app was restarted.
+- **Windows and Linux** get Play on, timer buttons, Forget Phone and transfers that continue; Linux also gets Photos.
+
 ## 0.14.3 (Mac, Windows; Linux beta)
 - **The browser extension is here.** Mac n Droid is now in the Chrome Web Store, Microsoft Edge Add-ons and
   Firefox Add-ons. Add it to control browser music and videos from your phone, and to open the page you're
