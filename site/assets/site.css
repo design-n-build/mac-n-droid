@@ -98,6 +98,14 @@ h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.035em;line-height:1.05;text-w
 .btn-ghost:hover{background:color-mix(in srgb,var(--surface) 70%,var(--ink) 8%)}
 .btn-sm{--h:40px;padding:0 16px;font-size:14px}
 .btn .ic{width:18px;height:18px}
+.btn-play{gap:10px;padding:0 22px}
+.btn-play .ic-play{width:21px;height:21px;flex:none}
+.btn-sm .ic-play{width:17px;height:17px;flex:none}
+.play-text{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px}
+.play-text small{font:500 9.5px/1 var(--f);letter-spacing:.07em;text-transform:uppercase;opacity:.78}
+.btn-ghost.btn-play .play-text small{color:var(--ink-2);opacity:1}
+.play-text b{font:600 16px/1.05 var(--f);letter-spacing:-.02em}
+:root[data-os="android"] .hero-play,:root[data-os="ios"] .hero-play{display:none}
 .btn .arrow{transition:transform .25s var(--ease)}
 .btn:hover .arrow{transform:translateX(3px)}
 
@@ -343,6 +351,7 @@ h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.035em;line-height:1.05;text-w
 .dl .acts .btn{width:100%}
 .dl .alt-link{font-size:13.5px;color:var(--ink-2);text-align:center;text-decoration:none;padding:6px}
 .dl .alt-link:hover{color:var(--ink);text-decoration:underline}
+.dl .alt-links{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;color:var(--ink-3);font-size:13.5px}
 .dl .you{position:absolute;top:-11px;left:24px;font:500 11.5px/1 var(--mono);letter-spacing:.02em;text-transform:uppercase;background:var(--ink);color:var(--bg);
   padding:6px 10px;border-radius:99px;opacity:0;transform:translateY(4px);transition:opacity .4s,transform .4s var(--ease)}
 .dl.is-you{box-shadow:0 0 0 1.5px var(--ink),var(--shadow-2)}
@@ -425,6 +434,10 @@ h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.035em;line-height:1.05;text-w
 .prose p,.prose li{color:var(--ink-2);font-size:17px}
 .prose b{color:var(--ink);font-weight:600}
 .prose a{color:var(--ink);text-underline-offset:3px}
+.prose a.btn{text-decoration:none}
+.prose a.btn-primary{color:var(--bg)}
+.prose a.btn-ghost{color:var(--ink)}
+.prose a.btn b{color:inherit}
 .prose ul{padding-left:20px;margin:0 0 1em}
 .prose li{margin:8px 0}
 .prose li::marker{color:var(--ink-3)}
@@ -581,6 +594,7 @@ img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 .toc a{padding:8px 14px}
 .rel-link{padding:8px 0}
 .dl .alt-link{display:block;padding:10px 6px}
+.dl .alt-links .alt-link{display:inline-block;padding:10px 4px}
 .foot ul a{display:inline-block;padding:3px 0}
 /* large screens: a touch more room, but text lines stay readable */
 @media (min-width:1700px){
