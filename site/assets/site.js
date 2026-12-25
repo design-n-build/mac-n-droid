@@ -90,7 +90,7 @@
         if (ic) ic.classList.add('ic-play');
         if (use) use.setAttribute('href', '#i-gplay');
         const lbl = $('[data-primary-label]', btn);
-        if (lbl) lbl.innerHTML = '<span class="play-text"><small>Get it on</small><b>Google Play</b></span>';
+        if (lbl) lbl.innerHTML = '<span class="play-text"><small>Get it on </small><b>Google Play</b></span>';
       });
     }
   }
