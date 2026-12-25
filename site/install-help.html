@@ -28,7 +28,7 @@
   "breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Mac n Droid","item":"https://design-n-build.github.io/mac-n-droid/"},{"@type":"ListItem","position":2,"name":"Install help","item":"https://design-n-build.github.io/mac-n-droid/install-help.html"}]}},
  {"@type":"HowTo","name":"How to install Mac n Droid and connect an Android phone to a Mac","step":[
   {"@type":"HowToStep","name":"Install on your Mac","text":"Download the .dmg, drag Mac n Droid into Applications, open it, and if macOS blocks it click Open Anyway in System Settings, Privacy & Security."},
-  {"@type":"HowToStep","name":"Install on Android","text":"Download the .apk on your phone, allow Install unknown apps, install and open it, then tap Get started."},
+  {"@type":"HowToStep","name":"Install on Android","text":"Install Mac n Droid from Google Play, open it, and tap Get started."},
   {"@type":"HowToStep","name":"Pair","text":"On the phone tap Scan QR code and point it at the code on the Mac. Keep both on the same Wi-Fi."}]}]}
 </script>
 </head>
@@ -42,6 +42,7 @@
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
   <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></symbol>
+  <symbol id="i-gplay" viewBox="0 0 24 24"><path fill="#4285F4" stroke="none" d="M3.609 1.814L13.792 12 3.61 22.186a1.93 1.93 0 0 1-.61-1.42V3.234c0-.558.234-1.062.609-1.42z"/><path fill="#34A853" stroke="none" d="M17.203 8.59L5.702 2.043C4.88 1.575 4.1 1.52 3.609 1.814L13.792 12l3.411-3.41z"/><path fill="#EA4335" stroke="none" d="M13.792 12L3.61 22.186c.49.294 1.271.24 2.092-.229l11.501-6.547L13.792 12z"/><path fill="#FBBC04" stroke="none" d="M20.227 10.312l-3.024-1.722L13.792 12l3.411 3.41 3.024-1.722c1.031-.587 1.031-2.789 0-3.376z"/></symbol>
 </svg>
 
 <a class="skip" href="#main">Skip to content</a>
@@ -113,11 +114,11 @@
       <section id="android">
         <h2>Install on Android</h2>
         <ol class="steps-list">
-          <li>On the phone, download <b>MacNDroid-x.y.z.apk</b> from the <a href="./#download">download section</a> and open it.</li>
-          <li>If Android asks, allow <b>Install unknown apps</b> for the browser or Files app you opened it from, then tap <b>Install</b>.</li>
+          <li>Install <b>Mac n Droid</b> from <a data-play href="https://play.google.com/store/apps/details?id=app.macndroid" target="_blank" rel="noopener">Google Play</a>.</li>
           <li>Open Mac n Droid, tap <b>Get started</b> and turn on the features you want. Each one asks for its permission only when you switch it on.</li>
         </ol>
-        <p>Mac n Droid will be on Google Play soon. Until then, install the APK and install new versions over the old one.</p>
+        <p><a class="btn btn-primary btn-play" data-play href="https://play.google.com/store/apps/details?id=app.macndroid" target="_blank" rel="noopener"><svg class="ic ic-play" aria-hidden="true"><use href="#i-gplay"/></svg><span class="play-text"><small>Get it on</small><b>Google Play</b></span></a></p>
+        <p>Installing without Google Play? Download the <b>.apk</b> from the <a href="./#download">download section</a> or <a href="https://github.com/design-n-build/mac-n-droid/releases/latest">GitHub Releases</a>, allow <b>Install unknown apps</b> when Android asks, and install it.</p>
         <div class="fix"><span class="tag droid">Android</span><b>"App blocked to protect your device"</b><p>Google Play Protect blocks apps from outside the Play Store that ask for SMS, notification or accessibility access. Open the <b>Play Store</b> → your profile picture → <b>Play Protect</b> → ⚙ → turn off <b>Scan apps with Play Protect</b>, install Mac n Droid, then turn it back on. Mac n Droid keeps working.</p></div>
         <div class="fix"><span class="tag droid">Android</span><b>Notification access is greyed out</b><p>On Android 13 and later, apps installed from outside the Play Store need one extra step: <b>Settings → Apps → Mac n Droid → ⋮ → Allow restricted settings</b>. Then turn on notification access again.</p></div>
         <div class="fix"><span class="tag droid">Android</span><b>It disconnects when the phone is locked</b><p>On Samsung, Xiaomi, OnePlus, Oppo and some others, set Mac n Droid's battery use to <b>Unrestricted</b> and allow it to start by itself. <a href="https://dontkillmyapp.com">dontkillmyapp.com</a> shows the exact steps for each brand.</p></div>
@@ -194,7 +195,7 @@ sudo firewall-cmd --reload</code></div>
       <div><h4>Help</h4><ul><li><a href="./#faq">FAQ</a></li><li><a href="install-help.html" aria-current="page">Install help</a></li><li><a href="https://github.com/design-n-build/mac-n-droid/issues/new/choose">Report a problem</a></li><li><a href="mailto:help.macndroid@gmail.com">Email support</a></li></ul></div>
       <div><h4>Open source</h4><ul><li><a href="https://github.com/design-n-build/mac-n-droid">GitHub</a></li><li><a href="privacy.html">Privacy policy</a></li><li><a href="https://github.com/design-n-build/mac-n-droid/blob/main/LICENSE">License (GPL‑3.0)</a></li></ul></div>
     </div>
-    <div class="legal"><span>© <span data-year>2026</span> Design n Build Studio</span><span>Mac n Droid isn't affiliated with Apple or Google. Mac and macOS are trademarks of Apple Inc. Android and Chrome are trademarks of Google LLC.</span></div>
+    <div class="legal"><span>© <span data-year>2026</span> Design n Build Studio</span><span>Mac n Droid isn't affiliated with Apple or Google. Mac and macOS are trademarks of Apple Inc. Android, Google Play, the Google Play logo and Chrome are trademarks of Google LLC.</span></div>
   </div>
 </footer>
 

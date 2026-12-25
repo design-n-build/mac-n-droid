@@ -59,6 +59,7 @@
       "license": "https://www.gnu.org/licenses/gpl-3.0.html",
       "url": "https://design-n-build.github.io/mac-n-droid/",
       "downloadUrl": "https://github.com/design-n-build/mac-n-droid/releases/latest",
+      "installUrl": "https://play.google.com/store/apps/details?id=app.macndroid",
       "image": "https://design-n-build.github.io/mac-n-droid/assets/og.png",
       "isAccessibleForFree": true,
       "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
@@ -72,7 +73,7 @@
       "tool": [{"@type": "HowToTool", "name": "Mac n Droid for Mac (free)"}, {"@type": "HowToTool", "name": "Mac n Droid for Android (free)"}],
       "step": [
         {"@type": "HowToStep", "position": 1, "name": "Install Mac n Droid on your Mac", "text": "Download Mac n Droid for Mac, open the file and drag the app to Applications. It needs macOS 14 or later."},
-        {"@type": "HowToStep", "position": 2, "name": "Install Mac n Droid on your Android phone", "text": "Install Mac n Droid on your phone. It works on Android 10 or later, on any brand."},
+        {"@type": "HowToStep", "position": 2, "name": "Install Mac n Droid on your Android phone", "text": "Install Mac n Droid on your phone from Google Play. It works on Android 10 or later, on any brand."},
         {"@type": "HowToStep", "position": 3, "name": "Scan the QR code", "text": "On the Mac, click Pair a Phone. On the phone, tap Scan QR code and point it at the code. Keep both on the same Wi-Fi. They're now connected and will reconnect by themselves."}
       ]
     },
@@ -134,6 +135,7 @@
   <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
   <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></symbol>
+  <symbol id="i-gplay" viewBox="0 0 24 24"><path fill="#4285F4" stroke="none" d="M3.609 1.814L13.792 12 3.61 22.186a1.93 1.93 0 0 1-.61-1.42V3.234c0-.558.234-1.062.609-1.42z"/><path fill="#34A853" stroke="none" d="M17.203 8.59L5.702 2.043C4.88 1.575 4.1 1.52 3.609 1.814L13.792 12l3.411-3.41z"/><path fill="#EA4335" stroke="none" d="M13.792 12L3.61 22.186c.49.294 1.271.24 2.092-.229l11.501-6.547L13.792 12z"/><path fill="#FBBC04" stroke="none" d="M20.227 10.312l-3.024-1.722L13.792 12l3.411 3.41 3.024-1.722c1.031-.587 1.031-2.789 0-3.376z"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5Z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><rect fill="currentColor" stroke="none" x="6" y="4" width="4" height="16" rx="1"/><rect fill="currentColor" stroke="none" x="14" y="4" width="4" height="16" rx="1"/></symbol>
@@ -211,6 +213,7 @@
     <p class="lead rv" data-d="2">Get your notifications and texts on your Mac, send files without a cable, copy on one and paste on the other, and control music on either. All over your own Wi‑Fi.</p>
     <div class="hero-ctas rv" data-d="3">
       <a class="btn btn-primary" href="#download" data-primary-dl><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg><span data-primary-label>Download for Mac</span></a>
+      <a class="btn btn-ghost btn-play hero-play" data-play href="https://play.google.com/store/apps/details?id=app.macndroid" target="_blank" rel="noopener"><svg class="ic ic-play" aria-hidden="true"><use href="#i-gplay"/></svg><span class="play-text"><small>Get it on</small><b>Google Play</b></span></a>
       <a class="btn btn-ghost" href="#how-to-connect">See how it works <svg class="ic arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
     </div>
     <div class="hero-meta rv" data-d="3">
@@ -592,7 +595,7 @@
             <em>Mac n Droid</em></div>
         </div>
         <div class="st-acts">
-          <a class="btn btn-ghost btn-sm st-cta" data-asset="apk" href="https://github.com/design-n-build/mac-n-droid/releases/download/v0.14.5/MacNDroid-0.14.5.apk"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg>Download for Android</a>
+          <a class="btn btn-ghost btn-sm st-cta" data-play href="https://play.google.com/store/apps/details?id=app.macndroid" target="_blank" rel="noopener"><svg class="ic ic-play" aria-hidden="true"><use href="#i-gplay"/></svg>Get it on Google Play</a>
           <a class="st-help" href="install-help.html#android">Android install help</a>
         </div>
       </li>
@@ -706,10 +709,10 @@
         <span class="you">For this device</span>
         <div class="top"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg><span class="tag droid">Android</span></div>
         <h3>Android</h3>
-        <p class="req">Android 10 or later, any brand. Google Play listing coming soon.</p>
+        <p class="req">Android 10 or later, any brand. Updates through Google Play.</p>
         <div class="acts">
-          <a class="btn btn-primary" data-asset="apk" href="https://github.com/design-n-build/mac-n-droid/releases/download/v0.14.5/MacNDroid-0.14.5.apk"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg>Download .apk</a>
-          <a class="alt-link" href="install-help.html#android">Android install help</a>
+          <a class="btn btn-primary btn-play" data-play href="https://play.google.com/store/apps/details?id=app.macndroid" target="_blank" rel="noopener"><svg class="ic ic-play" aria-hidden="true"><use href="#i-gplay"/></svg><span class="play-text"><small>Get it on</small><b>Google Play</b></span></a>
+          <div class="alt-links"><a class="alt-link" data-asset="apk" href="https://github.com/design-n-build/mac-n-droid/releases/download/v0.14.5/MacNDroid-0.14.5.apk">Download .apk</a><span aria-hidden="true">·</span><a class="alt-link" href="install-help.html#android">Install help</a></div>
         </div>
       </div>
       <div class="dl rv" data-os="windows" data-d="2">
@@ -789,6 +792,7 @@
     <p class="rv" data-d="1">Free, private and open source. Set up in a minute.</p>
     <div class="hero-ctas rv" data-d="2">
       <a class="btn btn-primary" href="#download" data-primary-dl><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg><span data-primary-label>Download for Mac</span></a>
+      <a class="btn btn-ghost btn-play hero-play" data-play href="https://play.google.com/store/apps/details?id=app.macndroid" target="_blank" rel="noopener"><svg class="ic ic-play" aria-hidden="true"><use href="#i-gplay"/></svg><span class="play-text"><small>Get it on</small><b>Google Play</b></span></a>
       <a class="btn btn-ghost" href="https://github.com/design-n-build/mac-n-droid"><svg class="ic" aria-hidden="true"><use href="#i-github"/></svg>View on GitHub</a>
     </div>
   </div>
@@ -806,7 +810,7 @@
       <div><h4>Help</h4><ul><li><a href="#faq">FAQ</a></li><li><a href="install-help.html">Install help</a></li><li><a href="https://github.com/design-n-build/mac-n-droid/issues/new/choose">Report a problem</a></li><li><a href="mailto:help.macndroid@gmail.com">Email support</a></li></ul></div>
       <div><h4>Open source</h4><ul><li><a href="https://github.com/design-n-build/mac-n-droid">GitHub</a></li><li><a href="privacy.html">Privacy policy</a></li><li><a href="#code-signing">Code signing policy</a></li><li><a href="https://github.com/design-n-build/mac-n-droid/blob/main/LICENSE">License (GPL‑3.0)</a></li></ul></div>
     </div>
-    <div class="legal"><span>© <span data-year>2026</span> Design n Build Studio</span><span>Mac n Droid isn't affiliated with Apple or Google. Mac and macOS are trademarks of Apple Inc. Android is a trademark of Google LLC.</span></div>
+    <div class="legal"><span>© <span data-year>2026</span> Design n Build Studio</span><span>Mac n Droid isn't affiliated with Apple or Google. Mac and macOS are trademarks of Apple Inc. Android, Google Play and the Google Play logo are trademarks of Google LLC.</span></div>
   </div>
 </footer>
 

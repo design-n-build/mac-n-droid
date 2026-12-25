@@ -60,8 +60,8 @@
   $$('[data-year]').forEach((el) => { el.textContent = new Date().getFullYear(); });
 
   /* ---------- downloads: suggest the right one, keep links on the latest release ---------- */
-  // When the Play Store listing is live, put its link here; every Android button then opens Google Play.
-  const PLAY_URL = '';
+  // Google Play Store listing for Android; [data-asset="apk"] stays the direct APK fallback.
+  const PLAY_URL = 'https://play.google.com/store/apps/details?id=app.macndroid';
   const ua = navigator.userAgent;
   const plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   const touch = navigator.maxTouchPoints > 1;
@@ -76,10 +76,23 @@
   if (os === 'ios') $$('[data-nav-dl]').forEach((el) => { el.textContent = 'Install'; });
   if (os === 'android') {
     $$('[data-nav-dl]').forEach((el) => { el.textContent = 'Install'; });
-    $$('.dl[data-os="android"] [data-asset="apk"]').forEach((el) => { el.lastChild.textContent = 'Install for Android'; });
   }
   if (PLAY_URL) {
-    $$('[data-asset="apk"]').forEach((el) => { el.href = PLAY_URL; el.removeAttribute('data-asset'); el.lastChild.textContent = 'Get it on Google Play'; });
+    $$('[data-play]').forEach((el) => { el.href = PLAY_URL; });
+    if (os === 'android') {
+      $$('[data-primary-dl]').forEach((btn) => {
+        btn.href = PLAY_URL;
+        btn.target = '_blank';
+        btn.rel = 'noopener';
+        btn.classList.add('btn-play');
+        const ic = $('svg', btn);
+        const use = $('use', btn);
+        if (ic) ic.classList.add('ic-play');
+        if (use) use.setAttribute('href', '#i-gplay');
+        const lbl = $('[data-primary-label]', btn);
+        if (lbl) lbl.innerHTML = '<span class="play-text"><small>Get it on</small><b>Google Play</b></span>';
+      });
+    }
   }
   const you = os === 'ios' ? null : $(`.dl[data-os="${os}"]`);
   if (you) you.classList.add('is-you');
@@ -117,8 +130,8 @@
 
   // the hero button goes straight to the file for the visitor's device
   const direct = { mac: 'dmg', android: 'apk', windows: 'win-x64', linux: 'linux-x64' }[os];
-  if (direct) $$('[data-primary-dl]').forEach((btn) => btn.addEventListener('click', (e) => {
-    const a = os === 'android' && PLAY_URL ? { href: PLAY_URL } : $(`[data-asset="${direct}"]`);
+  if (direct && !(os === 'android' && PLAY_URL)) $$('[data-primary-dl]').forEach((btn) => btn.addEventListener('click', (e) => {
+    const a = $(`[data-asset="${direct}"]`);
     if (!a) return;
     e.preventDefault();
     location.href = a.href;
